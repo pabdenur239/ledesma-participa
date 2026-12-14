@@ -698,8 +698,12 @@ def _cargar_radios_seguro(ahora: datetime) -> List[dict]:
 def _escribir_api_json(
     salida_dir: Path, noticias: List[dict], base_url: str, portada: Optional[dict] = None,
     comercios: Optional[List[dict]] = None, videos: Optional[List[dict]] = None, clima_dolar: Optional[dict] = None,
+    ultima_publicacion_redes: Optional[str] = None,
 ) -> None:
-    _escribir(salida_dir / "api" / "version.json", json.dumps({"generado_en": datetime.now(timezone.utc).isoformat()}))
+    version = {"generado_en": datetime.now(timezone.utc).isoformat()}
+    if ultima_publicacion_redes:
+        version["ultima_publicacion_redes"] = ultima_publicacion_redes  # lo lee la vigilancia externa
+    _escribir(salida_dir / "api" / "version.json", json.dumps(version))
 
     noticias_app = [n for n in noticias if _es_reciente_para_app(n) and not n.get("es_informe")]
 
@@ -785,6 +789,9 @@ def generar_sitio(
     validador = ValidadorImagenes()
     try:
         noticias = _preparar_noticias(db, salida_dir, base_url, validador, ahora)
+        ultima_publicacion_redes = db.conn.execute(
+            "SELECT MAX(publicada_en) FROM programacion_meta WHERE estado = 'publicado' AND red_social = 'facebook'"
+        ).fetchone()[0]
     finally:
         db.close()
         validador.guardar()
@@ -969,7 +976,7 @@ def generar_sitio(
     )
     urls_sitemap.append(base_url + "contacto/")
 
-    _escribir_api_json(salida_dir, noticias, base_url, portada, comercios, videos, clima_dolar)
+    _escribir_api_json(salida_dir, noticias, base_url, portada, comercios, videos, clima_dolar, ultima_publicacion_redes)
     _escribir_api_radios(salida_dir, radios)
     # Etapa 3: la app lee de acá el receptor de medición (null = no envía).
     _escribir(salida_dir / "api" / "medicion.json",

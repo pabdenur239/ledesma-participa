@@ -1,0 +1,98 @@
+# Despliegue manual del motor de Ledesma Participa al VPS de Contabo.
+#
+# Se corre a mano desde la pestaña Actions ("Run workflow"). No se dispara
+# solo con ningún push. Primero conviene correr "verificar", que muestra qué
+# archivos cambiarían sin tocar nada. Instrucciones: deploy/ci/LEEME.md.
+name: Desplegar al VPS
+
+on:
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "verificar (no cambia nada), desplegar o revertir (vuelve al respaldo anterior)"
+        type: choice
+        options: [verificar, desplegar, revertir]
+        default: verificar
+      ref:
+        description: "Rama, etiqueta o commit a desplegar"
+        type: string
+        default: fix-geo-urgente-copy
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desplegar-vps
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    environment: produccion
+    timeout-minutes: 15
+    env:
+      ACCION: ${{ inputs.accion }}
+      REF: ${{ inputs.ref }}
+    steps:
+      - name: Validar datos de entrada
+        run: |
+          if [[ ! "$REF" =~ ^[A-Za-z0-9._/-]{1,100}$ ]]; then echo "Ref inválida" >&2; exit 1; fi
+
+      - name: Traer el código a desplegar
+        if: inputs.accion != 'revertir'
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Comprobar que compila y que la configuración es válida
+        if: inputs.accion != 'revertir'
+        run: |
+          python3 -m compileall -q motor_noticias scripts *.py
+          for j in config/*.json; do python3 -c 'import json,sys; json.load(open(sys.argv[1]))' "$j"; done
+
+      - name: Armar el paquete (solo código y configuración)
+        if: inputs.accion != 'revertir'
+        run: |
+          git rev-parse HEAD
+          find motor_noticias scripts config -name __pycache__ -type d -prune -exec rm -rf {} +
+          tar --exclude='__pycache__' -czf "$RUNNER_TEMP/paquete.tar.gz" \
+            motor_noticias config scripts requirements.txt $(ls *.py)
+          tar -tzf "$RUNNER_TEMP/paquete.tar.gz" | wc -l
+
+      - name: Preparar la conexión SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          for v in VPS_HOST VPS_HOST_KEY VPS_SSH_KEY; do
+            if [[ -z "${!v}" ]]; then echo "Falta el secreto $v (ver deploy/ci/LEEME.md)" >&2; exit 1; fi
+          done
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/despliegue
+          chmod 600 ~/.ssh/despliegue
+          PORT="${VPS_PORT:-22}"
+          if [[ "$PORT" == "22" ]]; then H="$VPS_HOST"; else H="[$VPS_HOST]:$PORT"; fi
+          # Fija la identidad del servidor: si no coincide, la conexión se corta.
+          printf '%s %s\n' "$H" "$VPS_HOST_KEY" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Ejecutar en el VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          SSH=(ssh -i ~/.ssh/despliegue -p "${VPS_PORT:-22}" -o BatchMode=yes -o StrictHostKeyChecking=yes
+               -o UserKnownHostsFile=~/.ssh/known_hosts -o ConnectTimeout=20 "${VPS_USER:-root}@$VPS_HOST")
+          if [[ "$ACCION" == "revertir" ]]; then
+            "${SSH[@]}" "revertir" </dev/null
+          else
+            "${SSH[@]}" "$ACCION $REF" < "$RUNNER_TEMP/paquete.tar.gz"
+          fi
+
+      - name: Borrar la clave del runner
+        if: always()
+        run: rm -f ~/.ssh/despliegue

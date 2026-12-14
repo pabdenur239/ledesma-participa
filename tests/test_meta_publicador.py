@@ -125,6 +125,10 @@ def _noticia(db, n=1, **overrides):
 
 class BaseTest(unittest.TestCase):
     def setUp(self):
+        # La nota propia se da por publicada: estas pruebas no salen a internet.
+        parche = patch("motor_noticias.meta.publicador._falta_enlace_propio_publico", return_value=False)
+        parche.start()
+        self.addCleanup(parche.stop)
         self.tmpdir = tempfile.TemporaryDirectory()
         self.db = Database(Path(self.tmpdir.name) / "test.db")
 

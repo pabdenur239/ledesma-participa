@@ -44,3 +44,7 @@ data/informe_diario/
 # crecimiento (runtime del VPS). La línea base sí se versiona.
 data/metricas/meta_*.json
 data/informes/
+
+# salidas de video (locales)
+scripts/videos/salidas/
+scripts/videos/config_voces.json

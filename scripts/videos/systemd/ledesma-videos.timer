@@ -1,0 +1,10 @@
+[Unit]
+Description=Ledesma Participa - Timer de videos
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

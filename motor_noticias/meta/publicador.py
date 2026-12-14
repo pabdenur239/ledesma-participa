@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import NamedTuple, Optional
 
+from .. import registro_publicaciones
 from ..zona import fuera_de_zona
 from ..db import Database
 from ..dedupe import es_mismo_contenido, normalizar_url, palabras_clave, refieren_a_hecho_distinto
@@ -433,6 +434,38 @@ def _registrar_contenido(db: Database, noticia: dict, fecha: str, clave: str, co
         logger.exception("No se pudo registrar el content_id de la noticia #%s (no afecta la publicación).", noticia.get("id"))
 
 
+def _duplicado_en_reels(db: Database, noticia) -> Optional[dict]:
+    """Registro único compartido con los videos: lo que ya salió como Reel no sale además como imagen."""
+    try:
+        ev = registro_publicaciones.evaluar(
+            noticia["id"], noticia.get("url_normalizada"), noticia.get("titulo_original"),
+            noticia.get("texto_original"), formato_propio="imagen", base=db.path.parent,
+        )
+        if ev["duplicado"] is None or ev["duplicado"].get("formato") != "reel":
+            return None
+        for red in ("facebook", "instagram"):
+            registro_publicaciones.registrar(
+                noticia["id"], noticia.get("url_normalizada"), noticia.get("titulo_original"),
+                noticia.get("texto_original"), "imagen", red, "omitida_por_duplicado", motivo=ev["motivo"], base=db.path.parent,
+            )
+        return {"id": ev["duplicado"]["noticia_id"]}
+    except Exception:  # un fallo del registro nunca debe frenar la publicacion normal
+        logger.exception("Registro unico de publicaciones no disponible; se sigue con el control propio.")
+        return None
+
+
+def _anotar_en_registro_unico(db: Database, noticia, resultados_red) -> None:
+    for r in resultados_red:
+        if r.estado == "publicado" and r.red_social in ("facebook", "instagram"):
+            try:
+                registro_publicaciones.registrar(
+                    noticia["id"], noticia.get("url_normalizada"), noticia.get("titulo_original"),
+                    noticia.get("texto_original"), "imagen", r.red_social, "publicado", base=db.path.parent,
+                )
+            except Exception:
+                logger.exception("No se pudo anotar la publicacion en el registro unico.")
+
+
 def _publicar_noticia_en_clave(
     db: Database,
     fecha: str,
@@ -536,6 +569,8 @@ def _publicar_noticia_en_clave(
     # Nunca se aplica a la institucional (ver `es_institucional` arriba).
     if noticia["estado"] != Estado.PUBLICADA.value and not es_institucional:
         duplicado = _buscar_duplicado_ya_publicado(db, noticia, ahora_utc)
+        if duplicado is None:
+            duplicado = _duplicado_en_reels(db, noticia)
         if duplicado is not None:
             detalle = f"misma noticia ya publicada como noticia #{duplicado['id']}"
             logger.info(
@@ -626,6 +661,7 @@ def _publicar_noticia_en_clave(
     if any(r.estado == "publicado" for r in resultados_red):
         db.actualizar_estado_noticia(noticia["id"], Estado.PUBLICADA.value)
         _registrar_contenido(db, noticia, fecha, clave, contenido)
+        _anotar_en_registro_unico(db, noticia, resultados_red)
 
     # -- Instagram Story: independiente del feed (no depende de que Facebook
     # o Instagram feed hayan publicado), pero reutiliza la misma noticia ya

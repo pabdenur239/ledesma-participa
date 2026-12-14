@@ -1,0 +1,64 @@
+# Vigilancia externa: cada 15 minutos mira la web pública. Si el sitio o la
+# publicación en redes se frenan, abre un aviso (issue) asignado al responsable;
+# GitHub le manda el correo y la notificación. Al recuperarse lo cierra.
+# Probar sin tocar producción: Actions → Vigilar publicación → Run workflow → simular.
+# Este archivo tiene que estar también en la rama por defecto (ahí corren los horarios).
+name: Vigilar publicación
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+    inputs:
+      simular:
+        description: "Prueba del aviso: ninguno, sitio (caído), atrasado (frenado) o recuperado"
+        type: choice
+        options: [ninguno, sitio, atrasado, recuperado]
+        default: ninguno
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: vigilar-publicacion
+  cancel-in-progress: false
+
+env:
+  RESPONSABLE: pabdenur239
+
+jobs:
+  vigilar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix-geo-urgente-copy
+          persist-credentials: false
+
+      - name: Revisar y avisar
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIMULAR: ${{ inputs.simular || 'ninguno' }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -u
+          MARCA="Corte de publicación"
+          [[ "$SIMULAR" != ninguno ]] && MARCA="SIMULACRO de corte"
+          case "$SIMULAR" in
+            sitio|atrasado) detalle=$(python3 scripts/vigilar_publicacion.py --simular "$SIMULAR"); r=$? ;;
+            recuperado) detalle=""; r=0 ;;
+            *) detalle=$(python3 scripts/vigilar_publicacion.py); r=$? ;;
+          esac
+          [[ $r -le 1 ]] || { echo "El chequeo falló" >&2; exit 1; }
+          abierto=$(gh issue list --repo "$REPO" --state open --search "\"$MARCA\" in:title" --json number --jq '.[0].number // empty')
+          echo "resultado=$r abierto=${abierto:-ninguno}"
+          echo "$detalle"
+          if [[ $r -eq 1 && -z "$abierto" ]]; then
+            cuerpo=$(printf '@%s\n\n%s\n\nRevisado el %s (hora de Argentina). Este aviso se cierra solo cuando vuelve a la normalidad.\n\nQué mirar: Actions → «Desplegar al VPS» → Run workflow → estado.' \
+              "$RESPONSABLE" "$detalle" "$(TZ=America/Argentina/Jujuy date '+%d/%m %H:%M')")
+            gh issue create --repo "$REPO" --title "⚠️ $MARCA" --assignee "$RESPONSABLE" --body "$cuerpo"
+          elif [[ $r -eq 0 && -n "$abierto" ]]; then
+            gh issue close "$abierto" --repo "$REPO" --comment "✅ Recuperado el $(TZ=America/Argentina/Jujuy date '+%d/%m %H:%M'). @$RESPONSABLE"
+          fi

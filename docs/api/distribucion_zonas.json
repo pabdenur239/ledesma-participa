@@ -1,0 +1,25 @@
+{
+ "objetivo": {
+  "libertador": 70,
+  "ledesma": 20,
+  "jujuy": 10
+ },
+ "dias": {
+  "2026-12-14": {
+   "portada": {
+    "libertador": 5,
+    "ledesma": 5,
+    "jujuy": 15,
+    "otros": 0,
+    "total": 25
+   },
+   "redes": {
+    "libertador": 0,
+    "ledesma": 0,
+    "jujuy": 2,
+    "otros": 3,
+    "total": 5
+   }
+  }
+ }
+}

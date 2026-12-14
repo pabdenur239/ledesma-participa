@@ -47,9 +47,9 @@ jobs:
           MARCA="Corte de publicación"
           [[ "$SIMULAR" != ninguno ]] && MARCA="SIMULACRO de corte"
           case "$SIMULAR" in
-            sitio|atrasado) detalle=$(python3 scripts/vigilar_publicacion.py --simular "$SIMULAR"); r=$? ;;
+            sitio|atrasado) r=0; detalle=$(python3 scripts/vigilar_publicacion.py --simular "$SIMULAR") || r=$? ;;
             recuperado) detalle=""; r=0 ;;
-            *) detalle=$(python3 scripts/vigilar_publicacion.py); r=$? ;;
+            *) r=0; detalle=$(python3 scripts/vigilar_publicacion.py) || r=$? ;;
           esac
           [[ $r -le 1 ]] || { echo "El chequeo falló" >&2; exit 1; }
           abierto=$(gh issue list --repo "$REPO" --state open --search "\"$MARCA\" in:title" --json number --jq '.[0].number // empty')

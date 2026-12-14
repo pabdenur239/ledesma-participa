@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import NamedTuple, Optional
 
+from ..zona import fuera_de_zona
 from ..db import Database
 from ..dedupe import es_mismo_contenido, normalizar_url, palabras_clave, refieren_a_hecho_distinto
 from ..eventos import buscar_relacion, ventana_desde
@@ -449,6 +450,10 @@ def _publicar_noticia_en_clave(
     reintentos por red social funcionan igual en los dos casos."""
     noticia = db.obtener(noticia_id)
     if noticia is None:
+        return ResultadoFranja(fecha, clave, noticia_id, "sin_contenido")
+    # Último control: una franja agendada antes del filtro tampoco sale.
+    if fuera_de_zona(noticia):
+        logger.info("Franja %s %s: noticia #%s fuera de la zona de cobertura, no se publica.", fecha, clave, noticia_id)
         return ResultadoFranja(fecha, clave, noticia_id, "sin_contenido")
 
     noticia = aprobar_si_elegible(db, noticia, ahora=ahora_utc)

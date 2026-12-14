@@ -53,6 +53,7 @@ from .entretenimiento import es_entretenimiento_o_curiosidad
 from .fechas import momento_vigencia
 from .models import OrigenIngreso
 from .motor_editorial import ZONA_JUJUY
+from .zona import fuera_de_zona
 from .scoring_editorial import CLASIFICACION_URGENTE, evaluar_noticia
 
 logger = logging.getLogger("motor_noticias.portal")
@@ -147,6 +148,8 @@ def _vigente_para_recuperar(noticia: dict, ahora_utc: datetime) -> bool:
 
 def _apta(noticia: dict, territorio: str) -> bool:
     if es_informe_diario(noticia) or noticia.get("origen_ingreso") in ORIGENES_EXCLUIDOS:
+        return False
+    if fuera_de_zona(noticia, territorio):
         return False
     titulo = noticia.get("titulo_preparado") or noticia.get("titulo_original") or ""
     texto = noticia.get("texto_preparado") or noticia.get("texto_original") or ""

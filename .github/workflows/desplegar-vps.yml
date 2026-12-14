@@ -1,0 +1,129 @@
+# Despliegue al VPS con deploy-hub (https://github.com/pabdenur239/deploy-infra).
+# Generado desde plantillas/desplegar-vps.yml. Los valores entre __ __ los
+# completa local/conectar-github o se cambian a mano.
+#
+# Cómo funciona:
+#   - Cada push a la rama de producción arma un paquete con el código y lo
+#     manda al VPS por SSH, con una clave que SOLO puede entregar paquetes de
+#     este proyecto (el servidor decide qué se copia, qué se reinicia y cómo
+#     se comprueba que quedó andando; si algo falla vuelve atrás solo).
+#   - Mientras la variable de repositorio DESPLIEGUE_AUTOMATICO no valga "si",
+#     el push solo hace "verificar": muestra qué cambiaría sin tocar nada.
+#   - A mano (pestaña Actions → Desplegar al VPS → Run workflow) se puede
+#     verificar, desplegar, revertir o ver el estado.
+name: Desplegar al VPS
+
+on:
+  push:
+    branches: [fix-geo-urgente-copy]
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: "verificar (no cambia nada), desplegar, revertir (vuelve al respaldo anterior) o estado"
+        type: choice
+        options: [verificar, desplegar, revertir, estado]
+        default: verificar
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-hub-ledesma-participa
+  cancel-in-progress: false
+
+env:
+  PROYECTO: ledesma-participa
+  # Qué se empaqueta (rutas de git). El servidor igual filtra con su propia lista.
+  RUTAS: "motor_noticias config scripts requirements.txt :(glob)*.py"
+
+jobs:
+  desplegar:
+    runs-on: ubuntu-latest
+    # Los secretos viven en este entorno; conviene limitarlo a la rama de producción.
+    environment: produccion
+    timeout-minutes: 30
+    steps:
+      - name: Elegir acción
+        id: accion
+        env:
+          EVENTO: ${{ github.event_name }}
+          PEDIDA: ${{ inputs.accion }}
+          AUTOMATICO: ${{ vars.DESPLIEGUE_AUTOMATICO }}
+        run: |
+          if [[ "$EVENTO" == workflow_dispatch ]]; then A="$PEDIDA"
+          elif [[ "$AUTOMATICO" == si ]]; then A=desplegar
+          else A=verificar; fi
+          case "$A" in verificar|desplegar|revertir|estado) ;; *) echo "Acción inválida" >&2; exit 1 ;; esac
+          echo "accion=$A" >> "$GITHUB_OUTPUT"
+          echo "Acción: $A"
+
+      - name: Traer el código
+        if: steps.accion.outputs.accion == 'verificar' || steps.accion.outputs.accion == 'desplegar'
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Chequeo previo
+        if: steps.accion.outputs.accion == 'verificar' || steps.accion.outputs.accion == 'desplegar'
+        run: |
+          python3 -m compileall -q motor_noticias scripts $(git ls-files ':(glob)*.py')
+
+      - name: Armar el paquete
+        if: steps.accion.outputs.accion == 'verificar' || steps.accion.outputs.accion == 'desplegar'
+        run: |
+          read -ra rutas <<<"$RUTAS"
+          git archive --format=tar HEAD -- "${rutas[@]}" | gzip -n > "$RUNNER_TEMP/paquete.tar.gz"
+          echo "Commit: $(git rev-parse HEAD)"
+          echo "Archivos: $(tar -tzf "$RUNNER_TEMP/paquete.tar.gz" | grep -vc '/$')"
+          echo "Tamaño: $(stat -c %s "$RUNNER_TEMP/paquete.tar.gz") bytes"
+
+      - name: Preparar la conexión
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_HOST_KEY: ${{ secrets.DEPLOY_HOST_KEY }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          for v in DEPLOY_HOST DEPLOY_HOST_KEY DEPLOY_SSH_KEY; do
+            [[ -n "${!v}" ]] || { echo "Falta el secreto $v en el entorno 'produccion' (ver deploy-infra/README.md)." >&2; exit 1; }
+          done
+          install -d -m 700 ~/.ssh
+          # Quitar finales de línea de Windows por si el secreto se cargó desde PowerShell.
+          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' > ~/.ssh/deploy_hub
+          chmod 600 ~/.ssh/deploy_hub
+          PORT="${DEPLOY_PORT:-22}"
+          if [[ "$PORT" == 22 ]]; then H="$DEPLOY_HOST"; else H="[$DEPLOY_HOST]:$PORT"; fi
+          # Identidad fija del servidor: si no coincide, no se conecta.
+          printf '%s %s\n' "$H" "$(printf '%s' "$DEPLOY_HOST_KEY" | tr -d '\r')" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Ejecutar en el VPS
+        env:
+          ACCION: ${{ steps.accion.outputs.accion }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+        run: |
+          SSH=(ssh -i ~/.ssh/deploy_hub -p "${DEPLOY_PORT:-22}" -o BatchMode=yes -o IdentitiesOnly=yes
+               -o StrictHostKeyChecking=yes -o UserKnownHostsFile=~/.ssh/known_hosts
+               -o ConnectTimeout=20 -o ServerAliveInterval=30 "dp-$PROYECTO@$DEPLOY_HOST")
+          set -o pipefail
+          case "$ACCION" in
+            verificar|desplegar) "${SSH[@]}" "$ACCION $GITHUB_SHA" < "$RUNNER_TEMP/paquete.tar.gz" | tee "$RUNNER_TEMP/salida.txt" ;;
+            *) "${SSH[@]}" "$ACCION" </dev/null | tee "$RUNNER_TEMP/salida.txt" ;;
+          esac
+
+      - name: Resumen
+        if: always()
+        env:
+          ACCION: ${{ steps.accion.outputs.accion }}
+        run: |
+          {
+            echo "### Despliegue de \`$PROYECTO\` — $ACCION"
+            echo '```'
+            tail -n 60 "$RUNNER_TEMP/salida.txt" 2>/dev/null || echo "(sin salida del servidor)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Borrar la clave del runner
+        if: always()
+        run: rm -f ~/.ssh/deploy_hub

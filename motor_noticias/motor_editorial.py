@@ -11,6 +11,7 @@ from .models import Estado, OrigenIngreso, RevisionEstado
 from .calidad_editorial import evaluar_calidad
 from .eventos import relacion_editorial, ventana_desde
 from .fechas import momento_vigencia
+from .zona import fuera_de_zona
 from .scoring_editorial import (
     CLASIFICACION_URGENTE,
     cargar_config as _cargar_config_scoring,
@@ -248,6 +249,8 @@ def _rango_candidata(noticia: dict, solo_prioritarios: bool, base: int) -> Optio
       solo compiten si son importantes de verdad (base >= umbral
       "importante"): una nacional trascendente igual puede ganarle a una
       local menor, pero nunca entra una nacional común de relleno."""
+    if fuera_de_zona(noticia):
+        return None  # ni en franja ni de inmediato: no es de Libertador, Ledesma ni Jujuy
     importante = base >= _cargar_config_scoring()["umbrales"]["importante"]
     territorio = noticia.get("territorio")
     if territorio in ("local", "departamental", "provincial"):
@@ -453,6 +456,8 @@ def resolver_urgentes(
     if comprometidas is None:
         comprometidas = db.noticias_comprometidas_desde(ventana_desde(ahora_utc))
     for urgente in db.candidatos_urgentes(usados, fecha_limite):
+        if fuera_de_zona(urgente):
+            continue
         # Una sola clasificación: el flag `urgente` solo vale si el scoring
         # editorial la sigue clasificando URGENTE ahora, o si un humano la
         # tildó a mano al cargarla desde el panel (`origen_ingreso` manual).

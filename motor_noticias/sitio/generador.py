@@ -28,6 +28,8 @@ from email.utils import parsedate_to_datetime
 from pathlib import Path
 from typing import List, Optional
 
+from .. import distribucion
+from ..zona import fuera_de_zona
 from ..atribucion import atribucion
 from ..clasificacion import clasificar_noticia
 from ..db import Database
@@ -452,7 +454,7 @@ def armar_portada(noticias: List[dict], ahora: datetime, videos: List[dict], com
     secciones. Nunca una sección vacía ni una nota repetida en dos
     secciones de la portada. Los informes de clima/dólar no compiten como
     noticia (tienen su módulo propio): así no monopolizan ninguna sección."""
-    lista = [n for n in noticias if not n["es_informe"]]
+    lista = [n for n in noticias if not n["es_informe"] and not fuera_de_zona(n, n["territorio"])]
     urgentes = [n for n in _recientes(lista, ahora, HORAS_URGENTES_PORTADA) if n["urgente"]][:MAXIMO_URGENTES_PORTADA]
     # Noticia principal: la de mayor puntaje editorial de las últimas 24 h
     # (72 h si no hay), priorizando Libertador / Ledesma / Jujuy: lo
@@ -792,6 +794,9 @@ def generar_sitio(
         ultima_publicacion_redes = db.conn.execute(
             "SELECT MAX(publicada_en) FROM programacion_meta WHERE estado = 'publicado' AND red_social = 'facebook'"
         ).fetchone()[0]
+        publicados_en_redes = distribucion.territorios_publicados_en_redes(
+            db, ahora.astimezone(distribucion.ART).date().isoformat()
+        )
     finally:
         db.close()
         validador.guardar()
@@ -977,6 +982,9 @@ def generar_sitio(
     urls_sitemap.append(base_url + "contacto/")
 
     _escribir_api_json(salida_dir, noticias, base_url, portada, comercios, videos, clima_dolar, ultima_publicacion_redes)
+    distribucion.registrar(
+        salida_dir / "api" / "distribucion_zonas.json", ahora, distribucion.ids_de_portada(portada), publicados_en_redes
+    )
     _escribir_api_radios(salida_dir, radios)
     # Etapa 3: la app lee de acá el receptor de medición (null = no envía).
     _escribir(salida_dir / "api" / "medicion.json",

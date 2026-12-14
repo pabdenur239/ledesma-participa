@@ -119,9 +119,10 @@ class TestPipelineConFixtureHTML(unittest.TestCase):
             noticia_concejo.imagen_publicacion_ruta,
             "https://uscdn.eltribunodejujuy.com/082026/1111111111.webp?cw=420&ch=236",
         )
-        # "Concejo Deliberante" activa el control de riesgo político/
-        # institucional existente, sin haberlo modificado.
-        self.assertTrue(noticia_concejo.requiere_revision_especial)
+        # Desde el 14/12/2026 lo institucional municipal (Concejo, Intendente)
+        # ya no fuerza revisión manual: decisión del propietario para no perder
+        # noticias como la elección de autoridades del Concejo.
+        self.assertFalse(noticia_concejo.requiere_revision_especial)
 
     def test_noticia_local_relevante_por_calilegua_sin_riesgo(self):
         resultados = ejecutar_pipeline(self.db, ColectorHTMLDePrueba(self.contenido), self.redactor)

@@ -84,16 +84,17 @@ class TestGenerarContenidoFacebook(unittest.TestCase):
         self.assertIn("TÍTULO PREPARADO POR IA", contenido.post_principal)
         self.assertIn("Texto preparado por IA", contenido.post_principal)
 
-    def test_sin_nota_propia_mantiene_enlace_a_la_nota_original(self):
+    def test_sin_nota_propia_atribuye_la_fuente_sin_enlace_externo(self):
         contenido = generar_contenido_facebook(_noticia())
         self.assertIn("Fuente: Prensa Jujuy (Gobierno de Jujuy)", contenido.post_principal)
-        self.assertIn("Nota original: https://prensa.jujuy.gob.ar/nota-original", contenido.post_principal)
+        self.assertNotIn("prensa.jujuy.gob.ar", contenido.post_principal)
         self.assertNotIn("ledesmaparticipa.com.ar", contenido.post_principal)
 
     def test_con_nota_propia_enlaza_a_ledesmaparticipa_sin_url_externa(self):
         noticia = _noticia(id=42)
         self._crear_pagina_propia(noticia)
-        contenido = generar_contenido_facebook(noticia)
+        with patch("motor_noticias.sitio.urls.url_publica_responde", return_value=True):
+            contenido = generar_contenido_facebook(noticia)
         self.assertIn("https://ledesmaparticipa.com.ar/noticias/42-titulo-preparado-por-ia/", contenido.post_principal)
         self.assertNotIn("prensa.jujuy.gob.ar", contenido.post_principal)
         self.assertIn("Fuente: Prensa Jujuy (Gobierno de Jujuy)", contenido.post_principal)

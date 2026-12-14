@@ -14,9 +14,9 @@
     "Fraile Pintado",
     "El Talar",
     "Yuto",
-    "Valle Grande",
     "Vinalito",
-    "Caimancito"
+    "Caimancito",
+    "Chalicán"
   ],
   "jujuy": [
     "Jujuy",
@@ -60,7 +60,20 @@
     "Sadir",
     "Carlos Sadir",
     "Gimnasia de Jujuy",
-    "Talleres de Perico"
+    "Talleres de Perico",
+    "Valle Grande"
+  ],
+  "jujuy_otros_departamentos": [
+    "Perico",
+    "Ciudad Perico",
+    "Palpalá",
+    "San Pedro de Jujuy",
+    "San Salvador de Jujuy",
+    "Alto Comedero",
+    "Humahuaca",
+    "Tilcara",
+    "La Quiaca",
+    "Abra Pampa"
   ],
   "nacional": [
     "Gobierno nacional",
@@ -441,7 +454,7 @@
     ]
   },
   "localidades_inequivocas": {
-    "_descripcion": "Topónimos que solo existen en Jujuy: deciden la localidad sin necesitar contexto adicional. Los demás (Libertador, Libertador General San Martín, Ledesma, El Talar, Valle Grande) son ambiguos y solo cuentan con fuente regional o contexto jujeño.",
+    "_descripcion": "Topónimos que solo existen en Jujuy: deciden la localidad sin necesitar contexto adicional. Los demás (Libertador, Libertador General San Martín, Ledesma, El Talar) son ambiguos y solo cuentan con fuente regional o contexto jujeño.",
     "terminos": [
       "Departamento Ledesma",
       "LGSM",
@@ -449,7 +462,8 @@
       "Fraile Pintado",
       "Caimancito",
       "Yuto",
-      "Vinalito"
+      "Vinalito",
+      "Chalicán"
     ]
   },
   "contexto_jujeno": {
@@ -557,6 +571,22 @@
       "Libertador General San Martín",
       "Libertador Gral. San Martín",
       "Libertador Gral San Martín"
+    ]
+  },
+  "no_localidades_provinciales": {
+    "_descripcion": "Términos de la lista 'jujuy' que no son una localidad (personas, clubes, regiones, gentilicios): no cuentan al detectar un listado de varias localidades provinciales (ver territorio._localidades_provinciales_mencionadas, 13/12/2026).",
+    "terminos": [
+      "Jujuy",
+      "jujeño",
+      "jujeña",
+      "jujeños",
+      "jujeñas",
+      "Sadir",
+      "Carlos Sadir",
+      "Gimnasia de Jujuy",
+      "Talleres de Perico",
+      "Quebrada de Humahuaca",
+      "Puna jujeña"
     ]
   }
 }

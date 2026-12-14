@@ -37,8 +37,8 @@ TEXTO_PROVINCIAL = (
     "provincial, según informaron fuentes parlamentarias."
 )
 TEXTO_POLITICO = (
-    "El Intendente de Libertador General San Martín anunció junto al Concejo Deliberante un "
-    "nuevo programa municipal de obras públicas para el próximo trimestre."
+    "El gobernador anunció en Libertador General San Martín, junto al Concejo Deliberante, un "
+    "nuevo programa de obras públicas para el próximo trimestre."
 )
 TEXTO_INSUFICIENTE_PROVINCIAL = (
     "Publicidad. Suscribite a nuestro canal de Jujuy para más contenido patrocinado."

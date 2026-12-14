@@ -155,6 +155,12 @@
       "tratamiento no aprobado"
     ]
   },
+  "categorias_sin_revision_obligatoria": {
+    "_descripcion": "Ajuste del 14/12/2026, dentro del mandato editorial que el propietario dio el 13/12/2026 (priorizar Municipalidad y Concejo): la información institucional de la Municipalidad y del Concejo Deliberante (sesiones, elección de autoridades, ordenanzas, obras, servicios, anuncios oficiales) es prioridad editorial y no queda retenida esperando aprobación humana. Caso real: 'Marcelo Soruco fue reelegido al frente del Concejo Deliberante de Libertador' (Canal 6, 11/12/2026) nunca salió porque nadie la aprobó en el panel (esa nota en particular también nombra al propietario, Pablo Abdenur, como vicepresidente primero del Concejo, y por eso sigue yendo a revisión por figura_publica_relacionada). Estas categorías se siguen detectando, pero no bloquean. Cualquier otra categoría que también coincida (figura pública relacionada con el propietario, política partidaria/electoral, judicial, muertes, menores, violencia…) sigue mandando a revisión humana obligatoria.",
+    "categorias": [
+      "institucional_municipal"
+    ]
+  },
   "patrones": {
     "_descripcion": "Familias de palabras (expresiones regulares sobre texto en minúsculas y sin acentos) que complementan los términos exactos: reconocen variantes (agredió, agredida, agresiones, golpeó a su pareja...) sin depender de una palabra exacta. Una coincidencia envía la noticia a revisión humana obligatoria (no la elimina).",
     "muertes": [

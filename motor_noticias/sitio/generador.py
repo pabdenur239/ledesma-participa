@@ -43,7 +43,7 @@ from ..regla_imagenes import evaluar_imagen
 from ..scoring_editorial import evaluar_noticia, urgente_confirmado
 from ..videos import cargar_videos
 from .. import radios as modulo_radios
-from . import plantillas, tv as modulo_tv
+from . import el_nino as modulo_el_nino, plantillas, tv as modulo_tv
 from .imagenes_web import ValidadorImagenes
 from .urls import RAIZ_PROYECTO, SALIDA_DEFAULT, slugify, titulo_de  # noqa: F401 (slugify: API pública)
 
@@ -821,6 +821,7 @@ def generar_sitio(
     # Navegación: solo secciones con contenido (nunca una sección vacía).
     nav = [(slug, etiqueta) for slug, etiqueta in plantillas.SECCIONES_NAV if por_seccion.get(slug)]
     extras_nav = []
+    cfg_el_nino = modulo_el_nino.cargar_config()
     if videos:
         extras_nav.append(("videos", "Videos", "videos/"))
     if radios:
@@ -829,6 +830,8 @@ def generar_sitio(
     if grupos_tv:
         extras_nav.append(("tv", "TV en vivo", "tv/"))
     extras_nav.append(("multimedia", "Multimedia", "multimedia/"))
+    if cfg_el_nino:
+        extras_nav.append(("el-nino", "El Niño", "el-nino/"))
     if comercios:
         extras_nav.append(("guia-comercial", "Guía Comercial", "guia-comercial/"))
     kw_nav = {"nav": nav, "extras_nav": extras_nav}
@@ -838,6 +841,7 @@ def generar_sitio(
     portada = armar_portada(noticias, ahora, videos, comercios, clima_dolar)
     portada["url_informe"] = url_informe
     portada["cantidad_radios"] = len(radios)
+    portada["el_nino"] = cfg_el_nino or None
     # Accesos principales de la portada (solo los que tienen contenido).
     portada["accesos"] = [
         (ruta, icono, titulo, detalle)
@@ -947,6 +951,17 @@ def generar_sitio(
         salida_dir / "assets" / "search-index.json",
         json.dumps(_construir_indice_busqueda(lista), ensure_ascii=False),
     )
+
+    if cfg_el_nino:
+        _escribir(
+            salida_dir / "el-nino" / "index.html",
+            modulo_el_nino.pagina(
+                cfg_el_nino, lista, ruta_raiz="../", config_sitio=config_sitio, url_base=base_url + "el-nino/",
+                hoy=ahora.astimezone(ZONA_JUJUY).date(), **kw_nav,
+            ),
+        )
+        urls_sitemap.append(base_url + "el-nino/")
+        _escribir(salida_dir / "api" / "elnino.json", json.dumps(modulo_el_nino.datos_api(cfg_el_nino, base_url), ensure_ascii=False))
 
     _escribir(
         salida_dir / "contacto" / "index.html",

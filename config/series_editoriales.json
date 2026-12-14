@@ -1,0 +1,5 @@
+{
+  "_doc": "Versión pública mínima: las series quedan apagadas. La configuración real es propia del servidor y el despliegue no la pisa (RUTAS_EXCLUIDAS).",
+  "historia_humana": { "hora": "13:30", "habilitada": false },
+  "argentinos_huella": { "hora": "17:30", "habilitada": false }
+}

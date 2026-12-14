@@ -59,6 +59,30 @@ def _rama_actual(repo_root: Path, ejecutar) -> Optional[str]:
     return resultado.stdout.strip()
 
 
+def _integrar_remoto(repo_root: Path, ejecutar) -> bool:
+    """Push rechazado (non-fast-forward): `origin/main` recibió un commit
+    ajeno (p. ej. un cambio de código empujado desde otra máquina) y, sin
+    integrarlo, el sitio quedaba sin desplegarse indefinidamente (caso real
+    22/10/2026: las notas nuevas daban 404). Se trae y se fusiona con
+    `-X ours` (en conflicto de `docs/` gana lo recién generado); si la
+    fusión no es posible se aborta y se reporta el error de push original."""
+    if _git(["fetch", "origin", RAMA_DEPLOY], repo_root, ejecutar).returncode != 0:
+        return False
+    resultado = _git(
+        [
+            "-c", f"user.name={COMMIT_AUTOR_NOMBRE}",
+            "-c", f"user.email={COMMIT_AUTOR_EMAIL}",
+            "merge", "-X", "ours", "--no-edit", f"origin/{RAMA_DEPLOY}",
+        ],
+        repo_root, ejecutar,
+    )
+    if resultado.returncode != 0:
+        _git(["merge", "--abort"], repo_root, ejecutar)
+        logger.error("No se pudo integrar origin/%s: %s", RAMA_DEPLOY, resultado.stderr.strip() or resultado.stdout.strip())
+        return False
+    return True
+
+
 def desplegar_sitio(
     repo_root: Optional[Path] = None,
     ruta_relativa_salida: str = RUTA_RELATIVA_SALIDA_DEFAULT,
@@ -110,6 +134,8 @@ def desplegar_sitio(
         return ResultadoDeploy("error", detalle)
 
     resultado_push = _git(["push", "origin", RAMA_DEPLOY], repo_root, ejecutar)
+    if resultado_push.returncode != 0 and _integrar_remoto(repo_root, ejecutar):
+        resultado_push = _git(["push", "origin", RAMA_DEPLOY], repo_root, ejecutar)
     if resultado_push.returncode != 0:
         detalle = f"git push falló (el commit quedó local, se reintenta en el próximo ciclo): {resultado_push.stderr.strip()}"
         logger.error(detalle)

@@ -11,6 +11,7 @@ from pathlib import Path
 from motor_noticias.db import Database
 from motor_noticias.meta.cliente import ClienteMetaGraphAPI
 from motor_noticias.meta.publicador import publicar_urgentes
+from motor_noticias.meta.urgentes_web import asegurar_paginas_urgentes
 from motor_noticias.motor_editorial import ZONA_JUJUY
 
 DB_PATH_DEFAULT = Path(__file__).resolve().parent / "data" / "ledesma_participa.db"
@@ -38,6 +39,7 @@ def main() -> int:
     try:
         cliente_fb = ClienteMetaGraphAPI()
         cliente_ig = ClienteMetaGraphAPI()
+        asegurar_paginas_urgentes(db, fecha)
         resultados = publicar_urgentes(
             db, fecha, cliente_fb=cliente_fb, cliente_ig=cliente_ig, max_pendientes=args.max_pendientes
         )

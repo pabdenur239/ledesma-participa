@@ -42,6 +42,7 @@ from .collectors.rss_tmz import TMZRSSCollector
 from .collectors.rss_todojujuy import ErrorRecoleccionTodoJujuy, TodoJujuyRSSCollector
 from .db import Database
 from .institucional import reservar_franja_institucional
+from .series_editoriales import reservar_franja_historia_humana, reservar_franja_huella
 from .motor_editorial import generar_agenda, reservar_franja_informe_diario
 from .pipeline import ejecutar_pipeline
 from .redaccion.base import Redactor
@@ -170,6 +171,18 @@ def _procesar_fuente(db: Database, identificador: str, collector_cls, error_cls,
     return ResultadoFuente(identificador, "ok", elementos_obtenidos, noticias_nuevas, None, items_sin_texto)
 
 
+def _franjas_series(db: Database) -> list:
+    """Series editoriales adicionales (13:30 historia humana, 17:30 huella):
+    un fallo en una nunca afecta a la otra ni a la agenda normal."""
+    entradas = []
+    for reservar in (reservar_franja_historia_humana, reservar_franja_huella):
+        try:
+            entradas.append(reservar(db))
+        except Exception as error:
+            logger.error("Serie editorial %s: %s", reservar.__name__, error)
+    return entradas
+
+
 def _actualizar_agenda(db: Database) -> "tuple[bool, Optional[str]]":
     """Ejecuta una sola actualización de la Agenda Editorial (misma lógica
     que `generar_agenda.py`, sin duplicarla) tras haber consultado todas las
@@ -179,7 +192,9 @@ def _actualizar_agenda(db: Database) -> "tuple[bool, Optional[str]]":
     try:
         entrada_informe = reservar_franja_informe_diario(db)
         entrada_institucional = reservar_franja_institucional(db)
-        entradas = [entrada_informe, entrada_institucional] + generar_agenda(db)
+        entradas = [entrada_informe, entrada_institucional]
+        entradas += _franjas_series(db)
+        entradas += generar_agenda(db)
     except Exception as error:  # nunca debe interrumpir el ciclo continuo
         mensaje = f"Error actualizando agenda: {error}"
         logger.error(mensaje)

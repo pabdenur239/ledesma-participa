@@ -253,7 +253,8 @@ def _rango_candidata(noticia: dict, solo_prioritarios: bool, base: int) -> Optio
     if territorio in ("local", "departamental", "provincial"):
         return _RANGO_DESEMPATE[territorio]
     if territorio == "nacional":
-        return _RANGO_DESEMPATE[territorio] if (importante or not solo_prioritarios) else None
+        umbral_nacional = _cargar_config_scoring()["umbrales"].get("nacional_cascada", 55)
+        return _RANGO_DESEMPATE[territorio] if (base >= umbral_nacional or not solo_prioritarios) else None
     if territorio == "internacional" and not es_entretenimiento_o_curiosidad(
         noticia.get("titulo_original") or "", noticia.get("texto_original") or ""
     ):

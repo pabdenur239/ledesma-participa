@@ -154,24 +154,22 @@ def cta_para(noticia: dict, hay_nota_propia: bool = True) -> str:
 
 
 def _cuerpo_publicacion(noticia: dict, incluir_enlace: bool, urgente: bool = False) -> str:
-    from ..sitio.urls import url_nota_propia
+    from ..sitio.urls import url_nota_propia_publica
 
     titulo, texto = _titulo_y_texto_finales(noticia)
     partes = [encabezado_copy(noticia, titulo, urgente)]
     partes.extend(parrafos_copy(texto))
     autoria = atribucion(noticia)
-    propia = url_nota_propia(noticia)
+    propia = url_nota_propia_publica(noticia)
     cierre = []
     if autoria.fuente:
         cierre.append(f"Fuente: {autoria.etiqueta}")
     cierre.append(cta_para(noticia, hay_nota_propia=propia is not None))
-    if incluir_enlace:
-        if propia:
-            cierre.append(propia)
-        elif autoria.url:
-            # Sin nota propia todavía: se mantiene el enlace verificable a
-            # la nota original (atribución), nunca se omite la fuente.
-            cierre.append(f"Nota original: {autoria.url}")
+    if incluir_enlace and propia:
+        # Destino principal: siempre la nota propia verificada. La fuente
+        # queda atribuida arriba ("Fuente: ..."); nunca se sustituye el
+        # enlace propio por el del medio (el publicador no difunde sin él).
+        cierre.append(propia)
     partes.append("\n".join(cierre))
     return "\n\n".join(p for p in partes if p)
 

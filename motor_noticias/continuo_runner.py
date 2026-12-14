@@ -17,9 +17,11 @@ from .ciclo_continuo import (
 from .db import Database
 from .institucional import HORA_INSTITUCIONAL
 from .meta.cliente import ClienteMetaGraphAPI
+from .meta.urgentes_web import asegurar_paginas_urgentes
 from .meta.publicador import publicar_franja, publicar_urgentes, reintentar_publicaciones
 from .motor_editorial import ZONA_JUJUY
 from .redaccion import crear_redactor
+from .sitio.bloqueo import bloqueo_sitio
 from .sitio.deploy import desplegar_sitio
 from .sitio.generador import SALIDA_DEFAULT, generar_sitio, deploy_automatico_habilitado
 
@@ -215,6 +217,10 @@ def _publicar_pendientes_meta(db: Database, fecha: str) -> None:
     cliente_fb = ClienteMetaGraphAPI()
     cliente_ig = ClienteMetaGraphAPI()
     try:
+        asegurar_paginas_urgentes(db, fecha)
+    except Exception:  # nunca debe interrumpir el ciclo continuo
+        logger.exception("Error preparando las páginas de urgentes desde el Motor Continuo")
+    try:
         publicar_urgentes(db, fecha, cliente_fb=cliente_fb, cliente_ig=cliente_ig, max_pendientes=1)
     except Exception:  # nunca debe interrumpir el ciclo continuo
         logger.exception("Error publicando urgentes desde el Motor Continuo")
@@ -253,20 +259,24 @@ def _actualizar_sitio_web(db_path) -> None:
     localmente, pero nunca se empujaba a GitHub, que es lo único que
     GitHub Pages sirve de verdad). `desplegar_sitio` es idempotente (no
     commitea si no hay cambios reales) y no interrumpe nada si falla."""
-    try:
-        generar_sitio(db_path, SALIDA_DEFAULT)
-    except Exception:  # nunca debe interrumpir el ciclo continuo
-        logger.exception("Error regenerando el sitio web desde el Motor Continuo")
-        return
+    with bloqueo_sitio() as obtenido:
+        if not obtenido:
+            logger.warning("Sitio web: otro proceso lo está regenerando; se omite este ciclo.")
+            return
+        try:
+            generar_sitio(db_path, SALIDA_DEFAULT)
+        except Exception:  # nunca debe interrumpir el ciclo continuo
+            logger.exception("Error regenerando el sitio web desde el Motor Continuo")
+            return
 
-    if not deploy_automatico_habilitado():
-        return
-    try:
-        resultado = desplegar_sitio()
-        if resultado.resultado == "error":
-            logger.error("Error desplegando el sitio web: %s", resultado.detalle)
-    except Exception:  # nunca debe interrumpir el ciclo continuo
-        logger.exception("Error desplegando el sitio web desde el Motor Continuo")
+        if not deploy_automatico_habilitado():
+            return
+        try:
+            resultado = desplegar_sitio()
+            if resultado.resultado == "error":
+                logger.error("Error desplegando el sitio web: %s", resultado.detalle)
+        except Exception:  # nunca debe interrumpir el ciclo continuo
+            logger.exception("Error desplegando el sitio web desde el Motor Continuo")
 
 
 def _ejecutar_publicacion_y_sitio(db: Database) -> None:

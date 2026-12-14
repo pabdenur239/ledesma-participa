@@ -1,0 +1,17 @@
+[Unit]
+Description=Ledesma Participa - Videos con presentador virtual (una pasada)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ledesma
+Group=ledesma
+WorkingDirectory=/opt/ledesma-participa
+EnvironmentFile=/opt/ledesma-participa/.env
+Environment=LEDESMA_VIDEOS_DIR=/opt/ledesma-participa/data/videos_salida
+Environment=LEDESMA_COLA_DIR=/opt/ledesma-participa/data/videos_salida/cola
+Environment=PYTHONUTF8=1
+ExecStart=/opt/ledesma-participa/.venv-videos/bin/python /opt/ledesma-participa/scripts/videos/programador_audiovisual.py tick
+Nice=10
+CPUQuota=200%
+TimeoutStartSec=45min

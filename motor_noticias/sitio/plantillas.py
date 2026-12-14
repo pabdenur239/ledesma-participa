@@ -774,8 +774,9 @@ def pagina_comercio(*, c: dict, ruta_raiz: str, config_sitio: dict, url_base: st
 
 
 def reproductor_youtube(v: dict) -> str:
+    vertical = ' style="aspect-ratio:9/16;max-width:360px;margin:0 auto;padding-top:0"' if v.get("plataforma") == "facebook" else ""
     return (
-        f'<div class="video-marco"><iframe src="{escapar(v["embed_url"])}" title="{escapar(v["titulo"])}" '
+        f'<div class="video-marco"{vertical}><iframe src="{escapar(v["embed_url"])}" title="{escapar(v["titulo"])}" '
         'loading="lazy" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" '
         'referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe></div>'
     )
@@ -798,8 +799,9 @@ def pagina_videos(*, videos: List[dict], ruta_raiz: str, config_sitio: dict, url
 def pagina_video(*, v: dict, ruta_raiz: str, config_sitio: dict, url_base: str, nav=None, extras_nav=()) -> str:
     """Página propia de cada video: reproductor oficial de YouTube embebido
     (la app la abre en su WebView). Siempre indica el canal/fuente."""
-    fuente = f'<p class="noticia-fuente">Fuente: {escapar(v["fuente"])} · <a href="{escapar(v["url_youtube"])}" rel="noopener" target="_blank">Ver en YouTube</a></p>' if v.get("fuente") else (
-        f'<p class="noticia-fuente"><a href="{escapar(v["url_youtube"])}" rel="noopener" target="_blank">Ver en YouTube</a></p>')
+    red = "Facebook" if v.get("plataforma") == "facebook" else "YouTube"
+    fuente = f'<p class="noticia-fuente">Fuente: {escapar(v["fuente"])} · <a href="{escapar(v["url_youtube"])}" rel="noopener" target="_blank">Ver en {red}</a></p>' if v.get("fuente") else (
+        f'<p class="noticia-fuente"><a href="{escapar(v["url_youtube"])}" rel="noopener" target="_blank">Ver en {red}</a></p>')
     partes = [
         cabecera_html(titulo_pagina=f"{v['titulo']} — Videos — Ledesma Participa", descripcion=v.get("descripcion") or v["titulo"],
                       url_canonica=url_base, ruta_raiz=ruta_raiz, imagen_og=v["miniatura"], tipo_og="video.other"),

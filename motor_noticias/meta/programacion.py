@@ -11,6 +11,7 @@ from typing import List, NamedTuple, Optional
 from ..calidad_editorial import evaluar_calidad
 from ..db import Database
 from ..institucional import reservar_franja_institucional
+from ..series_editoriales import reservar_franja_historia_humana, reservar_franja_huella
 from ..meta.elegibilidad_automatica import evaluar_elegibilidad_publicacion_automatica
 from ..meta.preparacion import ErrorPreparacionFacebook, preparar_publicacion
 from ..models import Estado, RevisionEstado
@@ -28,8 +29,14 @@ def generar_programacion_diaria(
     (misma garantía que `generar_agenda`)."""
     entrada_informe = reservar_franja_informe_diario(db, fecha=fecha, ahora=ahora)
     entrada_institucional = reservar_franja_institucional(db, fecha=fecha, ahora=ahora)
+    entradas_series = []
+    for reservar in (reservar_franja_historia_humana, reservar_franja_huella):
+        try:
+            entradas_series.append(reservar(db, fecha=fecha, ahora=ahora))
+        except Exception:  # una serie adicional nunca frena la programación normal
+            pass
     entradas_cascada = generar_agenda(db, fecha=fecha, ahora=ahora)
-    return [entrada_informe, entrada_institucional] + entradas_cascada
+    return [entrada_informe, entrada_institucional] + entradas_series + entradas_cascada
 
 
 def aprobar_si_elegible(db: Database, noticia: dict, ahora: Optional[datetime] = None) -> dict:

@@ -22,6 +22,7 @@ from motor_noticias.motor_editorial import (
     HORARIOS_DEFAULT,
     ZONA_JUJUY,
 )
+from motor_noticias.series_editoriales import _cargar_config as _cargar_series
 
 DB_PATH_DEFAULT = Path(__file__).resolve().parent / "data" / "ledesma_participa.db"
 TOLERANCIA_MINUTOS_DEFAULT = 15
@@ -36,6 +37,8 @@ HORAS_FIJAS_RESERVADAS = (
     HORA_NOTICIA_DEL_DIA,
     HORA_INSTITUCIONAL_RESERVADA,
     HORA_RESUMEN_DEL_DIA,
+) + tuple(
+    _cargar_series()[serie]["hora"] for serie in ("historia_humana", "argentinos_huella")
 )
 
 

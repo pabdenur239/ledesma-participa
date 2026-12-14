@@ -2,6 +2,9 @@
 definición para el generador del sitio y el copy de Meta)."""
 import json
 import re
+import time
+import urllib.error
+import urllib.request
 import unicodedata
 from pathlib import Path
 from typing import Optional
@@ -53,3 +56,35 @@ def url_nota_propia(noticia: dict, salida_dir: Optional[Path] = None) -> Optiona
     if not (Path(salida_dir or SALIDA_DEFAULT) / relativa / "index.html").is_file():
         return None
     return base_url() + relativa
+
+
+_CACHE_PUBLICAS: dict = {}
+_TTL_CACHE_SEGUNDOS = 600
+_TIMEOUT_VERIFICACION_SEGUNDOS = 10
+
+
+def url_publica_responde(url: str, abrir=urllib.request.urlopen) -> bool:
+    """True solo si la URL pública responde 200 (GitHub Pages devuelve 404
+    real mientras el commit con la página no llegó al hosting). Solo se
+    cachean los positivos: un 404 se vuelve a consultar en el próximo intento."""
+    vencimiento = _CACHE_PUBLICAS.get(url)
+    if vencimiento and vencimiento > time.time():
+        return True
+    pedido = urllib.request.Request(url, headers={"User-Agent": "LedesmaParticipa-verificador/1.0"})
+    try:
+        with abrir(pedido, timeout=_TIMEOUT_VERIFICACION_SEGUNDOS) as respuesta:
+            ok = respuesta.status == 200
+    except (urllib.error.URLError, OSError, ValueError):
+        return False
+    if ok:
+        _CACHE_PUBLICAS[url] = time.time() + _TTL_CACHE_SEGUNDOS
+    return ok
+
+
+def url_nota_propia_publica(noticia: dict, salida_dir: Optional[Path] = None) -> Optional[str]:
+    """Como `url_nota_propia`, pero además comprueba por HTTP que la página
+    ya está servida públicamente: nunca se difunde un enlace que dé 404."""
+    url = url_nota_propia(noticia, salida_dir)
+    if url and url_publica_responde(url):
+        return url
+    return None

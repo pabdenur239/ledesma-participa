@@ -355,6 +355,17 @@ def clasificar_territorio(
     nivel_titulo, por_titulo = _relevancia_confirmada(
         titulo_norm, "", nombre_fuente, config, contenido_norm, evidencia_ajena
     )
+    if nivel_titulo == "departamental":
+        # Título que reúne localidades de Ledesma y de otro departamento
+        # de Jujuy ("cortes de energía en Calilegua y Perico"): no es una
+        # nota del Departamento Ledesma sino provincial.
+        otro_departamento = _contiene_alguna_palabra(titulo_norm, config.get("jujuy_otros_departamentos", []))
+        if otro_departamento:
+            return _resultado(
+                "provincial",
+                f"El título suma '{otro_departamento}' (otro departamento de Jujuy) a {por_titulo['localidad']}.",
+                None, confianza=CONFIANZA["titulo"],
+            )
     if nivel_titulo in ("local", "departamental"):
         return _resultado(nivel_titulo, por_titulo["motivo"], por_titulo["localidad"], confianza=CONFIANZA["titulo"])
 

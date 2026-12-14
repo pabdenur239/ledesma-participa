@@ -72,7 +72,7 @@ class ResultadoFranja(NamedTuple):
     fecha: str
     hora: str
     noticia_id: Optional[int]
-    resultado: str  # "sin_contenido" | "pendiente_revision_humana" | "bloqueada_sin_imagen" | "duplicado_bloqueado" | "procesada"
+    resultado: str  # "sin_contenido" | "pendiente_revision_humana" | "bloqueada_sin_imagen" | "enlace_propio_pendiente" | "duplicado_bloqueado" | "procesada"
     redes: tuple = ()
 
 
@@ -401,6 +401,19 @@ def _duplicado_por_contenido(db: Database, noticia: dict, ahora_utc: datetime) -
     return None
 
 
+def _falta_enlace_propio_publico(noticia: dict) -> bool:
+    """True si la publicación enlazaría la nota original externa (hay URL
+    de fuente que no es del sitio propio) pero la nota propia todavía no
+    responde públicamente."""
+    from ..atribucion import atribucion
+    from ..sitio.urls import base_url, url_nota_propia_publica
+
+    url = atribucion(noticia).url
+    if not url or url.startswith(base_url()):
+        return False
+    return url_nota_propia_publica(noticia) is None
+
+
 def _registrar_contenido(db: Database, noticia: dict, fecha: str, clave: str, contenido) -> None:
     """Etapa 3 (medición): content_id + formato visual real de la pieza.
     Telemetría interna: un fallo acá nunca afecta la publicación."""
@@ -540,6 +553,22 @@ def _publicar_noticia_en_clave(
                     ResultadoRed("instagram", "omitido", detalle=detalle),
                 ),
             )
+
+    if not es_institucional and _falta_enlace_propio_publico(noticia):
+        # La nota propia aún no está servida en ledesmaparticipa.com.ar
+        # (sitio cada 15 min): no se difunde un enlace roto ni se lo
+        # sustituye por el medio externo. Queda en 'error' para el
+        # mecanismo de reintentos existente (acotado por intentos).
+        detalle = "enlace propio no disponible públicamente todavía (se reintenta)"
+        logger.warning("Franja %s %s demorada: noticia #%s, %s", fecha, clave, noticia["id"], detalle)
+        ahora_iso = datetime.now(timezone.utc).isoformat()
+        for prog_id, fila in ((prog_id_fb, fila_fb), (prog_id_ig, fila_ig)):
+            if fila["estado"] != "publicado":
+                db.actualizar_programacion_meta(
+                    prog_id, "error", ultimo_error=detalle,
+                    intentos=fila["intentos"] + 1, actualizada_en=ahora_iso,
+                )
+        return ResultadoFranja(fecha, clave, noticia["id"], "enlace_propio_pendiente")
 
     try:
         contenido = preparar_publicacion(

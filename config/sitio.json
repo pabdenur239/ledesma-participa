@@ -2,9 +2,11 @@
   "nombre": "Ledesma Participa",
   "descripcion": "Información de Libertador General San Martín y el Departamento Ledesma. Noticias locales, servicios, comunidad y temas de Jujuy que impactan en nuestra región.",
   "email_contacto": "ledesmaparticipa@gmail.com",
+  "titular_responsable": "Pablo Daniel Abdenur",
   "facebook_url": "https://www.facebook.com/1174992842373499",
   "instagram_url": "https://www.instagram.com/ledesmaparticipa/",
   "base_url_produccion": "https://ledesmaparticipa.com.ar",
+  "app_android_url": "",
   "deploy_automatico": true,
   "medicion_endpoint": "https://medicion.ledesmaparticipa.com.ar/e",
   "_medicion": "Etapa 3: URL HTTPS pública del receptor propio (run_medicion.py, /e). Vacío = la web no envía medición."

@@ -109,6 +109,7 @@ PIE_HTML_PLANTILLA = """
       <a href="{ruta_raiz}privacy.html">Privacidad</a>
       <a href="{ruta_raiz}data-deletion.html">Eliminación de datos</a>
     </p>
+    {linea_responsable}
     <p class="pie-nota">Cada nota indica su fuente original y enlaza a ella. Contacto: {email}</p>
   </div>
 </footer>
@@ -135,7 +136,10 @@ def cierre_html(*, ruta_raiz: str, config_sitio: dict, pagina: str = "", clave="
         f'<a href="{escapar(url)}" rel="noopener" target="_blank">{escapar(nombre)}</a>'
         for nombre, url in _enlaces_sociales(config_sitio)
     ]
+    titular = config_sitio.get("titular_responsable", "")
+    linea_responsable = f'<p class="pie-responsable">Titular / Responsable: {escapar(titular)}</p>' if titular else ""
     return PIE_HTML_PLANTILLA.format(
+        linea_responsable=linea_responsable,
         script_medicion=script_medicion(config_sitio, ruta_raiz, pagina, clave),
         descripcion=escapar(config_sitio.get("descripcion", "")),
         enlaces_sociales="\n      ".join(enlaces),
@@ -182,9 +186,9 @@ def _cta_seguir_cabecera(config_sitio: Optional[dict]) -> str:
 # nivel de submenú. Las rutas son las de siempre (/categoria/<slug>/ y las
 # secciones de servicio); ninguna categoría se elimina: lo que no tiene lugar
 # propio cae en "Más", así nada queda inaccesible.
-NAV_VISIBLES = ("ultimas", "libertador", "ledesma", "jujuy", "policiales")
+NAV_VISIBLES = ("ultimas", "libertador", "ledesma", "jujuy", "policiales", "el-nino")
 # En el celular solo se ven estos; el resto de los visibles pasa a "Más".
-NAV_VISIBLES_MOVIL = ("ultimas", "libertador", "policiales")
+NAV_VISIBLES_MOVIL = ("ultimas", "libertador", "policiales", "el-nino")
 NAV_GRUPOS = (
     ("en-vivo", "En vivo", ("radios", "tv", "multimedia", "videos")),
     ("servicios", "Servicios", ("salud", "deportes", "servicios", "educacion", "guia-comercial")),
@@ -471,6 +475,16 @@ def bloque_radios_portada(cantidad_radios: int, *, ruta_raiz: str) -> str:
 </section>"""
 
 
+def bloque_el_nino(el_nino: Optional[dict], *, ruta_raiz: str) -> str:
+    """Acceso destacado a la sección especial /el-nino/ (config/el_nino.json)."""
+    if not el_nino:
+        return ""
+    return (
+        '<section class="seccion-portada seccion-el-nino" aria-label="El Niño">'
+        f'<a class="el-nino-banner" href="{ruta_raiz}el-nino/"><strong>{escapar(el_nino["banner"])}</strong></a></section>'
+    )
+
+
 def pagina_index(
     *,
     destacadas: List[dict],
@@ -508,6 +522,7 @@ def pagina_index(
     else:
         partes.append(bloque_urgentes(portada.get("urgentes", []), ruta_raiz=ruta_raiz))
         partes.append(bloque_clima_dolar(portada.get("clima_dolar"), ruta_raiz=ruta_raiz, url_nota=portada.get("url_informe")))
+        partes.append(bloque_el_nino(portada.get("el_nino"), ruta_raiz=ruta_raiz))
         if portada.get("principal"):
             partes.append('<section class="seccion-principal" aria-label="Noticia principal">'
                           + tarjeta_noticia(portada["principal"], ruta_raiz=ruta_raiz, variante="principal") + "</section>")
@@ -557,6 +572,19 @@ def _botones_compartir(url: str, titulo: str) -> str:
     )
 
 
+def bloque_app_android(config_sitio: dict) -> str:
+    """Invitación a descargar la app. Solo se muestra con un enlace oficial
+    de Google Play ya habilitado al público (`app_android_url`); sin él (app
+    en prueba cerrada) no se renderiza nada: nunca un botón engañoso."""
+    url = (config_sitio.get("app_android_url") or "").strip()
+    if not url.startswith("https://play.google.com/store/apps/details?id="):
+        return ""
+    return (
+        '<aside class="aviso-app"><p>Ledesma Participa también en tu celular. Descargá nuestra app</p>'
+        f'<a class="aviso-app-boton" href="{escapar(url)}" rel="noopener" target="_blank">Descargar en Google Play</a></aside>'
+    )
+
+
 def pagina_noticia(
     *, n: dict, relacionadas: List[dict], ruta_raiz: str, config_sitio: dict, url_base: str,
     nav: Optional[Sequence[Tuple[str, str]]] = None, extras_nav: Sequence[Tuple[str, str, str]] = (),
@@ -602,6 +630,7 @@ def pagina_noticia(
         ),
         encabezado_html(config_sitio=config_sitio, ruta_raiz=ruta_raiz, seccion_activa=n["seccion_slug"], nav=nav, extras=extras_nav),
         f"""<main class="ancho ancho-articulo">
+{bloque_app_android(config_sitio)}
 <article class="noticia{' noticia-urgente' if n.get('urgente') else ''}">
   <p class="migas"><a href="{ruta_raiz}categoria/{n['seccion_slug']}/">{escapar(n['seccion_etiqueta'])}</a></p>
   {insignias(n)}
@@ -913,6 +942,8 @@ def pagina_contacto(*, ruta_raiz: str, config_sitio: dict, url_base: str, nav=No
     email = config_sitio.get("email_contacto", "")
     sitio = (config_sitio.get("base_url_produccion") or "").rstrip("/") + "/"
     nombre = config_sitio.get("nombre", "Ledesma Participa")
+    titular = config_sitio.get("titular_responsable", "")
+    linea_titular = f"<li><strong>Titular / Responsable:</strong> {escapar(titular)}</li>\n    " if titular else ""
     partes = [
         cabecera_html(
             titulo_pagina="Contacto — Ledesma Participa",
@@ -927,7 +958,7 @@ def pagina_contacto(*, ruta_raiz: str, config_sitio: dict, url_base: str, nav=No
   {escapar(nombre)}, podés comunicarte a través del correo indicado.</p>
   <ul>
     <li><strong>Medio:</strong> {escapar(nombre)}</li>
-    <li><strong>Correo:</strong> <a href="mailto:{escapar(email)}">{escapar(email)}</a></li>
+    {linea_titular}<li><strong>Correo:</strong> <a href="mailto:{escapar(email)}">{escapar(email)}</a></li>
     <li><strong>Sitio:</strong> <a href="{escapar(sitio)}">{escapar(sitio)}</a></li>
   </ul>
 </main>""",

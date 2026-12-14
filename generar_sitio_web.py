@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 
+from motor_noticias.sitio.bloqueo import bloqueo_sitio
 from motor_noticias.sitio.deploy import desplegar_sitio
 from motor_noticias.sitio.generador import SALIDA_DEFAULT, deploy_automatico_habilitado, generar_sitio
 
@@ -22,14 +23,18 @@ def main():
     )
     args = parser.parse_args()
 
-    resultado = generar_sitio(args.db, args.salida, base_url=args.base_url)
-    print(f"Sitio generado en {resultado['salida_dir']}: {resultado['noticias']} noticias publicadas.")
-    for slug, cantidad in sorted(resultado["secciones"].items()):
-        print(f"  - {slug}: {cantidad}")
+    with bloqueo_sitio() as obtenido:
+        if not obtenido:
+            print("Otro proceso está regenerando el sitio; se omite esta corrida.")
+            return
+        resultado = generar_sitio(args.db, args.salida, base_url=args.base_url)
+        print(f"Sitio generado en {resultado['salida_dir']}: {resultado['noticias']} noticias publicadas.")
+        for slug, cantidad in sorted(resultado["secciones"].items()):
+            print(f"  - {slug}: {cantidad}")
 
-    if deploy_automatico_habilitado():
-        resultado_deploy = desplegar_sitio()
-        print(f"Deploy: {resultado_deploy.resultado}" + (f" ({resultado_deploy.detalle})" if resultado_deploy.detalle else ""))
+        if deploy_automatico_habilitado():
+            resultado_deploy = desplegar_sitio()
+            print(f"Deploy: {resultado_deploy.resultado}" + (f" ({resultado_deploy.detalle})" if resultado_deploy.detalle else ""))
 
 
 if __name__ == "__main__":

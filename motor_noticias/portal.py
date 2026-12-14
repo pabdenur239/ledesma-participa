@@ -70,11 +70,14 @@ TERRITORIOS_PRIORITARIOS = ("local", "departamental")
 # Topes diarios por territorio para lo que entra SOLO al portal (lo
 # publicado en redes y los urgentes no cuentan contra el tope). Suman 32 de
 # 45: siempre queda lugar para lo local aunque el resto venga lleno.
+# 14/12/2026: recortados (eran 15/10/4/3). Con ~42 notas/día el portal
+# quedaba dominado por Infobae, La Nación y El Tribuno y lo local se perdía;
+# el medio es local y lo de afuera queda como complemento.
 TOPES_POR_TERRITORIO = {
-    "provincial": 15,
-    "nacional": 10,
-    "internacional": 4,
-    "sin_clasificar": 3,
+    "provincial": 10,
+    "nacional": 5,
+    "internacional": 2,
+    "sin_clasificar": 1,
 }
 
 # Ninguna categoría temática puede ocupar más que esto de lo que entra solo
@@ -90,6 +93,8 @@ CATEGORIAS_SIN_TOPE = ("general",)
 PERIODICAS_EXCLUIDAS = (
     "dolar hoy", "dolar blue hoy", "precio del dolar", "cotizacion del dolar", "cotizaciones minuto a minuto",
     "clima en jujuy hoy", "pronostico del tiempo para", "calidad del aire en", "el tiempo en",
+    # Relleno diario repetido que no es noticia (14/12/2026).
+    "horoscopo", "programa completo",
 )
 
 PREFIJO_INFORME_DIARIO = "https://ledesma-participa.local/informe-diario/"

@@ -139,9 +139,10 @@ class TestPipelineConFixtureHTML(unittest.TestCase):
         )
         self.assertEqual(resultado, "preparada")
         self.assertTrue(noticia_concejales.relevancia_local)
-        # "Concejales" y "Concejo Deliberante" activan el control de riesgo
-        # político/institucional existente, sin haberlo modificado.
-        self.assertTrue(noticia_concejales.requiere_revision_especial)
+        # Desde el 14/12/2026 lo institucional municipal (Concejo, Intendente)
+        # ya no fuerza revisión manual: decisión del propietario para no perder
+        # noticias como la elección de autoridades del Concejo.
+        self.assertFalse(noticia_concejales.requiere_revision_especial)
 
     def test_noticia_provincial_ajena_queda_descartada(self):
         resultados = ejecutar_pipeline(self.db, ColectorHTMLDePrueba(self.contenido), self.redactor)

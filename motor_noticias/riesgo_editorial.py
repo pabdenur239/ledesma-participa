@@ -72,6 +72,11 @@ def evaluar_riesgo_editorial(
 
     patrones = {k: v for k, v in config.get("patrones", {}).items() if not k.startswith("_")}
     exceptuadas = _categorias_exceptuadas_por_busqueda_oficial(contenido, config)
+    # Categorías informativas (13/12/2026, `categorias_sin_revision_obligatoria`):
+    # no retienen la noticia. Solo bloquea otra categoría que también
+    # coincida (p.ej. una nota del Concejo que además nombra al propietario
+    # o trae una acusación judicial sigue yendo a revisión).
+    exceptuadas |= set(config.get("categorias_sin_revision_obligatoria", {}).get("categorias", []))
     for categoria, terminos in config["categorias"].items():
         if categoria in exceptuadas:
             continue

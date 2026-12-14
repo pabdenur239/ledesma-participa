@@ -106,7 +106,7 @@ class TestPipeline(unittest.TestCase):
         self.assertEqual(noticia.estado, Estado.PREPARADA.value)
         self.assertEqual(noticia.territorio, "sin_clasificar")
 
-    def test_noticia_municipal_requiere_revision_especial(self):
+    def test_noticia_municipal_no_requiere_revision_especial(self):
         items = [
             {
                 "titulo": "El Intendente de Libertador General San Martín anunció obras",
@@ -119,9 +119,11 @@ class TestPipeline(unittest.TestCase):
         resultados = ejecutar_pipeline(self.db, ColectorDePrueba(items), self.redactor)
         noticia, resultado = resultados[0]
         self.assertEqual(resultado, "preparada")
-        self.assertTrue(noticia.requiere_revision_especial)
-        self.assertIsNotNone(noticia.categoria_riesgo)
-        self.assertIsNotNone(noticia.motivo_revision_especial)
+        # Desde el 14/12/2026 lo institucional municipal (Concejo, Intendente)
+        # ya no fuerza revisión manual: decisión del propietario para no perder
+        # noticias como la elección de autoridades del Concejo.
+        self.assertFalse(noticia.requiere_revision_especial)
+        self.assertIsNone(noticia.categoria_riesgo)
 
     def test_noticia_deportiva_local_no_requiere_revision_especial(self):
         items = [

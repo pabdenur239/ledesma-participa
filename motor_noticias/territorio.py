@@ -308,6 +308,32 @@ def _resultado(
     }
 
 
+def _no_localidades(config: dict) -> set:
+    return {_sin_acentos(t) for t in config.get("no_localidades_provinciales", {}).get("terminos", [])}
+
+
+def _localidad_provincial_concreta(termino: Optional[str], config: dict) -> bool:
+    """True si `termino` es una localidad jujeña concreta (Alto Comedero,
+    Palpalá, Perico…), no la provincia, un gentilicio ni una persona."""
+    return bool(termino) and _sin_acentos(termino) not in _no_localidades(config)
+
+
+def _localidades_provinciales_mencionadas(contenido_norm: str, config: dict) -> set:
+    """Localidades jujeñas de fuera del departamento Ledesma nombradas en el
+    contenido (sin la provincia, gentilicios ni personas). Las variantes
+    contenidas en otra más larga ("Perico" dentro de "Ciudad Perico") se
+    cuentan una sola vez."""
+    excluidas = _no_localidades(config)
+    halladas = set()
+    for termino in config.get("jujuy", []):
+        termino_norm = _sin_acentos(termino)
+        if termino_norm in excluidas:
+            continue
+        if _contiene_alguna_palabra(contenido_norm, [termino]):
+            halladas.add(termino_norm)
+    return {t for t in halladas if not any(t != otra and t in otra for otra in halladas)}
+
+
 def clasificar_territorio(
     titulo: str,
     texto: str,
@@ -395,6 +421,34 @@ def clasificar_territorio(
     nivel, completo = _relevancia_confirmada(
         titulo_norm, texto_norm, nombre_fuente, config, contenido_norm, evidencia_ajena
     )
+    if nivel in ("local", "departamental"):
+        # La localidad de Libertador/Ledesma salió solo del CUERPO (el título
+        # ya se evaluó arriba). Dos casos en que esa mención no es el lugar
+        # del hecho (13/12/2026):
+        # 1. El título ubica el hecho en otra localidad jujeña concreta
+        #    ("Chocó a un motociclista en Alto Comedero…" con una derivación
+        #    o una calle que nombra Ledesma/Libertador en el cuerpo).
+        # 2. El cuerpo enumera Libertador/Ledesma junto con dos o más
+        #    localidades de fuera del departamento (caso real: "Secuestraron
+        #    casi mil dosis de droga… en Capital, Alto Comedero, San Pedro,
+        #    Perico y Libertador" salía como noticia de Libertador).
+        if nivel_titulo == "provincial" and _localidad_provincial_concreta(por_titulo.get("localidad"), config):
+            return _resultado(
+                "provincial",
+                f"El título ubica el hecho en '{por_titulo['localidad']}'; la mención de "
+                f"'{completo['localidad']}' en el cuerpo no es el lugar del hecho.",
+                por_titulo["localidad"],
+                confianza=CONFIANZA["titulo"],
+            )
+        otras = _localidades_provinciales_mencionadas(contenido_norm, config)
+        if len(otras) >= 2:
+            return _resultado(
+                "provincial",
+                f"El cuerpo nombra '{completo['localidad']}' dentro de un listado de localidades de "
+                f"Jujuy ({', '.join(sorted(otras))}): alcance provincial, no un hecho de Libertador/Ledesma.",
+                "Jujuy",
+                confianza=CONFIANZA["cuerpo"],
+            )
     if nivel:
         # Jujuy en el título (incluido un protagonista jujeño como el
         # gobernador Sadir, bug real: "Sadir desde París" quedaba

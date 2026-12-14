@@ -4,22 +4,22 @@ from motor_noticias.riesgo_editorial import evaluar_riesgo_editorial
 
 
 class TestRiesgoEditorial(unittest.TestCase):
-    def test_noticia_municipal_requiere_revision_especial(self):
+    # Desde el 14/12/2026 lo institucional municipal no fuerza revisión
+    # (decisión del propietario; ver config/riesgo_editorial.json).
+    def test_noticia_municipal_no_requiere_revision_especial(self):
         r = evaluar_riesgo_editorial(
             "El Intendente anunció obras en el barrio San José",
             "El Intendente de la Municipalidad presentó un nuevo plan de obras.",
         )
-        self.assertTrue(r["requiere_revision_especial"])
-        self.assertIsNotNone(r["motivo"])
-        self.assertEqual(r["categoria_riesgo"], "institucional_municipal")
+        self.assertFalse(r["requiere_revision_especial"])
+        self.assertIsNone(r["categoria_riesgo"])
 
-    def test_noticia_sobre_concejal_requiere_revision_especial(self):
+    def test_noticia_sobre_concejal_no_requiere_revision_especial(self):
         r = evaluar_riesgo_editorial(
             "Un concejal presentó un proyecto en el Concejo Deliberante",
             "El concejal expuso su propuesta ante el resto de los ediles.",
         )
-        self.assertTrue(r["requiere_revision_especial"])
-        self.assertEqual(r["categoria_riesgo"], "institucional_municipal")
+        self.assertFalse(r["requiere_revision_especial"])
 
     def test_noticia_sobre_pablo_abdenur_requiere_revision_especial(self):
         r = evaluar_riesgo_editorial(
@@ -98,7 +98,7 @@ class TestRiesgoEditorial(unittest.TestCase):
         r = evaluar_riesgo_editorial(
             "Título original sin riesgo",
             "Texto original sin riesgo.",
-            titulo_preparado="El intendente confirmó la novedad",
+            titulo_preparado="El gobernador confirmó la novedad",
             texto_preparado="Texto preparado sin mención directa.",
         )
         self.assertTrue(r["requiere_revision_especial"])
@@ -107,7 +107,7 @@ class TestRiesgoEditorial(unittest.TestCase):
         r = evaluar_riesgo_editorial(
             "Título sin riesgo aparente",
             "Texto sin riesgo aparente.",
-            nombre_fuente="Municipalidad de Libertador General San Martín",
+            nombre_fuente="Prensa de Pablo Abdenur",
         )
         self.assertTrue(r["requiere_revision_especial"])
 

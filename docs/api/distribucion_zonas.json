@@ -25,16 +25,16 @@
    "portada": {
     "libertador": 5,
     "ledesma": 5,
-    "jujuy": 10,
+    "jujuy": 9,
     "otros": 0,
-    "total": 20
+    "total": 19
    },
    "redes": {
     "libertador": 0,
     "ledesma": 0,
-    "jujuy": 0,
+    "jujuy": 1,
     "otros": 0,
-    "total": 0
+    "total": 1
    }
   }
  }

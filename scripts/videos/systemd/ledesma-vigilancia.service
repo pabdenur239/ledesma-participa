@@ -1,0 +1,13 @@
+[Unit]
+Description=Ledesma Participa - Vigilancia local de corte (respaldo de la externa)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ledesma
+Group=ledesma
+WorkingDirectory=/opt/ledesma-participa
+ExecStart=/opt/ledesma-participa/.venv/bin/python /opt/ledesma-participa/scripts/vigilar_vps.py
+Nice=15
+CPUQuota=20%
+MemoryMax=128M

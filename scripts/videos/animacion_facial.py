@@ -161,8 +161,8 @@ class Animador:
     def _parpadeo(self, arr, t):
         c = 0.0
         for tb in self.parpadeos:
-            if tb <= t < tb + 0.20:
-                c = math.sin((t - tb) / 0.20 * math.pi)
+            if tb <= t < tb + 0.16:
+                c = math.sin((t - tb) / 0.16 * math.pi)
                 break
         if c < 0.08:
             return
@@ -173,12 +173,12 @@ class Animador:
             gy, gx = self._rejilla(y0, y1, x0, x1)
             sub = arr[y0:y1, x0:x1]
             en_ojo = np.clip(1 - ((gx - cx) / a) ** 2 - ((gy - cy) / (b + 2.0)) ** 2, 0, 1)
-            mask_elipse = np.clip(en_ojo * 2.6, 0, 1) ** 1.2
-            baja = cy - b + c * (2 * b + 3)               # borde del parpado que desciende
+            mask_elipse = np.clip(en_ojo * 3.2, 0, 1)
+            baja = cy - b + min(1.0, c * 1.25) * (2 * b + 4)               # borde del parpado que desciende
             cubre = np.clip((baja - gy) / 1.4, 0, 1) * mask_elipse
             arriba = arr[int(cy - b - 7):int(cy - b - 3), int(cx - a * 0.6):int(cx + a * 0.6)].mean(axis=(0, 1))
             abajo = arr[int(cy + b + 9):int(cy + b + 14), int(cx - a * 0.6):int(cx + a * 0.6)].mean(axis=(0, 1))
-            tono = arriba * 0.2 + abajo * 0.8
+            tono = (arriba * 0.45 + abajo * 0.55) * 0.93
             pestana = np.clip(1 - np.abs(gy - baja) / 1.5, 0, 1)[..., None] * mask_elipse[..., None] * np.array([40, 28, 28], np.float32)
             m = cubre[..., None]
             arr[y0:y1, x0:x1] = sub * (1 - m) + tono * m + pestana * 0.55

@@ -1,0 +1,10 @@
+[Unit]
+Description=Ledesma Participa - Timer vigilancia local de corte (cada 15 min)
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=15min
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

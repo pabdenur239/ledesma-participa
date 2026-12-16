@@ -23,6 +23,7 @@ AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI))
 
 import cola_publicacion as cp  # noqa: E402
+import voz_local as vl  # noqa: E402
 
 VENTANAS = {"programado_manana": (10, 0), "programado_tarde": (19, 0)}  # hora local Argentina
 HORA_NOTICIERO = (20, 30)
@@ -381,8 +382,8 @@ def main():
         print(it["id"], "->", it["estado"])
     elif a.cmd == "simular":
         tick(simular=True)
-    elif not a.sin_voz and not os.environ.get("ELEVENLABS_API_KEY"):
-        print("sin clave de voz (ELEVENLABS_API_KEY): no se produce ningun video en este equipo")
+    elif not a.sin_voz and not os.environ.get("ELEVENLABS_API_KEY") and not (vl.disponible("valentina") and vl.disponible("mateo")):
+        print("sin voz (ni ELEVENLABS_API_KEY ni voces locales Piper): no se produce ningun video en este equipo")
     elif a.cmd == "tick":
         tick(sin_voz=a.sin_voz)
     else:

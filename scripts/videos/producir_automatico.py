@@ -26,6 +26,7 @@ sys.path.insert(0, str(AQUI))
 import mezcla_musical as mm  # noqa: E402
 import seleccion_editorial as se  # noqa: E402
 import voz_elevenlabs as ve  # noqa: E402
+import voz_local as vl  # noqa: E402
 
 
 CODIGO_GUION_INVALIDO = 3
@@ -65,8 +66,9 @@ def main():
     n, motivo = se.seleccionar(a.horas, a.id)
     pres = se.presentador_para(n)
     cat = mm.categoria_musical(n)
-    if not a.sin_voz and not os.environ.get("ELEVENLABS_API_KEY"):
-        raise SystemExit("Falta ELEVENLABS_API_KEY. Configurala SOLO en tu entorno local (PowerShell):\n"
+    usa_local = not os.environ.get("ELEVENLABS_API_KEY") and vl.disponible(pres)   # voz propia gratuita si no hay clave
+    if not a.sin_voz and not usa_local and not os.environ.get("ELEVENLABS_API_KEY"):
+        raise SystemExit("Falta ELEVENLABS_API_KEY ni hay voz local (Piper). Configurala SOLO en tu entorno local (PowerShell):\n"
                          "  [Environment]::SetEnvironmentVariable('ELEVENLABS_API_KEY','<tu clave>','User')  y abri una terminal nueva.\n"
                          "No la pegues en codigo ni en archivos del repo.")
     texto, _, (ok, motivos) = se.guion_validado(n, a.max_palabras)
@@ -88,6 +90,11 @@ def main():
             wf.setsampwidth(2)
             wf.setframerate(24000)
             wf.writeframes(b"\x00\x00" * int(dur * 24000))
+    elif usa_local:
+        audio = carpeta / "locucion.wav"
+        palabras = vl.sintetizar(texto, pres, audio)
+        import generar_noticia_presentador as gnp
+        dur = len(gnp._decodificar(audio, 24000)) / 24000
     else:
         palabras = ve.sintetizar(texto, pres, audio)  # SinCredenciales si falta la clave
         import generar_noticia_presentador as gnp

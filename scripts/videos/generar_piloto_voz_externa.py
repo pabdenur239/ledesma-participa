@@ -203,6 +203,15 @@ def main():
     ret = gnp.retrato(a.presentador)
     plan = plan_visual(tr, foto is not None) if a.visual == "auto" else None
     fotos = [foto] + [f for f in (g.descargar_imagen(u) for u in se.imagenes_extra(n)) if f is not None] if foto is not None else []
+    anim = None
+    if os.environ.get("LEDESMA_ANIMACION", "1") != "0":   # lip-sync, parpadeo y gestos a partir del audio real
+        try:
+            import animacion_facial as af
+            anim = af.Animador(a.presentador, a.audio, gp.ffmpeg_exe())
+            if float(anim.apertura.max()) < 0.05:          # pista sin voz (prueba): sin movimiento de boca
+                anim = None
+        except Exception as e:                              # nunca frena el video: queda el retrato estatico
+            print("animacion facial no disponible:", str(e)[:200])
     ctx = {"fotos": fotos, "n": n, "ret": ret, "foto": foto, "blur": blur, "pres": a.presentador}
     reloj = {"t": 0.0}
     if a.visual == "auto":  # presentador a panel completo (dur<100): camara continua sobre el retrato estatico
@@ -222,6 +231,8 @@ def main():
         t = i / FPS
         s = next((x for x in seg if x["ini"] <= t < x["fin"]), seg[-1])
         reloj["t"] = t
+        if anim is not None and (plan is None or next((m for a_, b_, m in plan if a_ <= t < b_), "pres") != "imagen"):
+            ctx["ret"] = anim.cuadro(t)
         pil =frame_auto(t, plan, ctx, total, seg) if plan else gnp.frame(t, s, total, ctx)
         pil = apertura_overlay(pil, t)
         rotulo_virtual(pil, a.presentador)
@@ -234,7 +245,7 @@ def main():
         raise RuntimeError("ffmpeg fallo")
     meta = {"presentadora": gnp.PRES[a.presentador]["nombre"], "voz": f"externa aprobada: {Path(a.audio).name}",
             "video": gp.verificar(final), "duracion_audio_s": round(total, 2),
-            "imagenes": len(fotos), "animacion_facial": None, "presentador_movimiento": "retrato estatico + zoom/paneo de camara" if plan else "clasico",
+            "imagenes": len(fotos), "animacion_facial": "sincronizacion labial por audio + parpadeo + cejas + cabeceo (procedural, sin servicios)" if anim is not None else None, "presentador_movimiento": ("animado + camara" if anim is not None else "retrato estatico + zoom/paneo de camara") if plan else "clasico",
             "secuencia_visual": [(round(a_, 1), round(b_, 1), m) for a_, b_, m in plan] if plan else "clasico", "musica": mezcla,
             "noticia": {"id": n["id"], "titulo": n["titulo"], "url": n["url"], "fecha": n["fecha_iso"]}}
     (carpeta / "metadata.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")

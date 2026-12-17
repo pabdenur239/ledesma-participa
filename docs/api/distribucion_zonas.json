@@ -62,11 +62,11 @@
     "total": 22
    },
    "redes": {
-    "libertador": 0,
+    "libertador": 1,
     "ledesma": 0,
     "jujuy": 1,
     "otros": 0,
-    "total": 1
+    "total": 2
    }
   }
  }

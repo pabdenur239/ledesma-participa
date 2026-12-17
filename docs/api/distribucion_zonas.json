@@ -52,6 +52,22 @@
     "otros": 0,
     "total": 10
    }
+  },
+  "2026-12-17": {
+   "portada": {
+    "libertador": 6,
+    "ledesma": 5,
+    "jujuy": 11,
+    "otros": 0,
+    "total": 22
+   },
+   "redes": {
+    "libertador": 0,
+    "ledesma": 0,
+    "jujuy": 0,
+    "otros": 0,
+    "total": 0
+   }
   }
  }
 }

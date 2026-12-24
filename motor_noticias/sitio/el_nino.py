@@ -143,7 +143,10 @@ def _bloque_alertas(resumen: Optional[dict]) -> str:
     elif resumen.get("alertas_ok") is False:
         cuerpo = "<p>La consulta automática al SMN no respondió. Revisá las alertas oficiales en smn.gob.ar.</p>"
     elif not resumen.get("alertas"):
-        cuerpo = "<p>El SMN no tiene alertas vigentes para Jujuy en este momento.</p>"
+        cuerpo = (
+            "<p>En el canal oficial de avisos y alertas de tormentas, lluvias y vientos del SMN no hay "
+            "avisos vigentes para Jujuy en este momento.</p>"
+        )
     else:
         filas = []
         for a in resumen["alertas"]:
@@ -158,7 +161,12 @@ def _bloque_alertas(resumen: Optional[dict]) -> str:
             filas.append(f"<li><strong>{escapar(a['titulo'])}</strong>. Zonas de Jujuy: {escapar(zona)}.{marca}{escapar(detalle)}{enlace}</li>")
         cuerpo = f'<ul class="el-nino-alertas">{"".join(filas)}</ul>'
     verificado = _fecha_hora_jujuy((resumen or {}).get("alertas_verificadas_en"))
-    pie = f"<p><small>Fuente: SMN, alertas oficiales. Última consulta: {escapar(verificado)}.</small></p>" if verificado else ""
+    pie = (
+        "<p><small>Las alertas por calor o frío extremo el SMN las publica aparte: "
+        '<a href="https://www.smn.gob.ar/alertas" rel="noopener" target="_blank">consultalas en smn.gob.ar</a>.'
+        + (f" Fuente: SMN, avisos oficiales. Última consulta: {escapar(verificado)}." if verificado else "")
+        + "</small></p>"
+    )
     return intro + cuerpo + pie
 
 

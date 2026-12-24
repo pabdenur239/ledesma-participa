@@ -130,20 +130,84 @@ def etiqueta_territorio_copy(noticia: dict) -> Optional[str]:
     return ETIQUETAS_TERRITORIO_COPY.get(clasificar_territorio_publico(noticia)["valor"] or "")
 
 
+# Lugar al comienzo del título de la fuente ("Jujuy: se busca a…",
+# "Libertador - corte de agua"): repetido con la etiqueta de territorio
+# quedaba «JUJUY | JUJUY: SE BUSCA…» (24/12/2026).
+_PREFIJOS_TERRITORIO = {
+    "JUJUY": ("jujuy",),
+    "LIBERTADOR": ("libertador", "libertador general san martin", "lgsm"),
+    "DEPARTAMENTO LEDESMA": ("ledesma", "departamento ledesma", "depto. ledesma", "depto ledesma"),
+    "NACIONAL": ("argentina", "pais", "nacional"),
+}
+_SEPARADOR_PREFIJO = r"\s*[:|\-–—]\s*"
+# Rótulos de urgencia que trae el título de la fuente: el URGENTE propio
+# lo decide solo el scoring (parámetro `urgente`), nunca el medio de origen.
+_RE_ROTULO_URGENCIA_FUENTE = re.compile(
+    r"(?i)^\s*(urgente|[uú]ltimo momento|[uú]ltima hora|alerta urgente)\s*[:|\-–—!]+\s*"
+)
+
+
+def _quitar_prefijo_territorio(titulo: str, territorio: Optional[str]) -> str:
+    if not territorio:
+        return titulo
+    for lugar in _PREFIJOS_TERRITORIO.get(territorio, ()):
+        patron = re.compile(rf"^{re.escape(lugar)}{_SEPARADOR_PREFIJO}")
+        normalizado = _sin_acentos(titulo)
+        coincide = patron.match(normalizado)
+        if coincide:
+            resto = titulo[coincide.end():].strip()
+            # Solo si lo que queda sigue siendo un titular con información.
+            if len(resto.split()) >= 3:
+                return resto[:1].upper() + resto[1:]
+    return titulo
+
+
+def titulo_para_copy(titulo: str, territorio: Optional[str]) -> str:
+    """Titular final del copy sin el rótulo de urgencia de la fuente ni el
+    lugar repetido con la etiqueta de territorio. Solo quita; nunca agrega
+    ni reescribe palabras."""
+    from ..titulares import limpiar_titular
+
+    limpio = limpiar_titular(titulo)
+    sin_rotulo = _RE_ROTULO_URGENCIA_FUENTE.sub("", limpio).strip()
+    if len(sin_rotulo.split()) >= 3:
+        limpio = sin_rotulo
+    return _quitar_prefijo_territorio(limpio, territorio)
+
+
 def encabezado_copy(noticia: dict, titulo: str, urgente: bool = False) -> str:
     """[TERRITORIO] | TITULAR EN MAYÚSCULAS (URGENTE adelante si corresponde).
     Control de titulares (Etapa 3): solo se limpian espacios y puntos
-    suspensivos de un título cortado; nunca se reescribe."""
-    from ..titulares import limpiar_titular
-
+    suspensivos de un título cortado; nunca se reescribe. Desde el 24/12/2026
+    tampoco se repite el lugar del título («JUJUY | JUJUY:») ni se arrastra
+    un «URGENTE» puesto por la fuente."""
     partes = []
     if urgente:
         partes.append("URGENTE")
     territorio = etiqueta_territorio_copy(noticia)
     if territorio:
         partes.append(territorio)
-    partes.append(limpiar_titular(titulo).upper())
+    partes.append(titulo_para_copy(titulo, territorio).upper())
     return " | ".join(partes)
+
+
+MINIMO_CARACTERES_CUERPO = 40
+
+
+def cuerpo_suficiente(noticia: dict) -> bool:
+    """¿La publicación explica algo más que el título? Exige al menos una
+    oración completa propia (no repetición del título) de
+    MINIMO_CARACTERES_CUERPO o más y una fuente atribuida. Sin eso el post
+    sería solo un titular: no se publica (24/12/2026)."""
+    titulo, texto = _titulo_y_texto_finales(noticia)
+    titulo_norm = _sin_acentos(titulo).strip(" .")
+    utiles = [
+        p for p in parrafos_copy(texto)
+        if _sin_acentos(p).strip(" .") != titulo_norm
+    ]
+    if sum(len(p) for p in utiles) < MINIMO_CARACTERES_CUERPO:
+        return False
+    return bool(atribucion(noticia).fuente)
 
 
 def cta_para(noticia: dict, hay_nota_propia: bool = True) -> str:

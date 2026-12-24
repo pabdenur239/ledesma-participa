@@ -775,6 +775,19 @@ def _clima_dolar_vigente(ahora: datetime) -> tuple:
     return None, None
 
 
+def _estado_el_nino(ahora: datetime) -> Optional[dict]:
+    """Consulta NOAA/SMN si corresponde (24/12/2026) y devuelve el resumen
+    para la sección El Niño. Un fallo nunca frena la generación del sitio."""
+    from .. import el_nino_fuentes
+
+    try:
+        estado = el_nino_fuentes.actualizar_si_corresponde(ahora)
+        return el_nino_fuentes.resumen_estado(estado, ahora.astimezone(ZONA_JUJUY).date())
+    except Exception:  # noqa: BLE001
+        logger.exception("El Niño: no se pudo armar el estado automático")
+        return None
+
+
 def generar_sitio(
     db_path,
     salida_dir: Optional[Path] = None,
@@ -965,15 +978,19 @@ def generar_sitio(
     )
 
     if cfg_el_nino:
+        resumen_el_nino = _estado_el_nino(ahora)
         _escribir(
             salida_dir / "el-nino" / "index.html",
             modulo_el_nino.pagina(
                 cfg_el_nino, lista, ruta_raiz="../", config_sitio=config_sitio, url_base=base_url + "el-nino/",
-                hoy=ahora.astimezone(ZONA_JUJUY).date(), **kw_nav,
+                hoy=ahora.astimezone(ZONA_JUJUY).date(), resumen=resumen_el_nino, **kw_nav,
             ),
         )
         urls_sitemap.append(base_url + "el-nino/")
-        _escribir(salida_dir / "api" / "elnino.json", json.dumps(modulo_el_nino.datos_api(cfg_el_nino, base_url), ensure_ascii=False))
+        _escribir(
+            salida_dir / "api" / "elnino.json",
+            json.dumps(modulo_el_nino.datos_api(cfg_el_nino, base_url, resumen_el_nino), ensure_ascii=False),
+        )
 
     _escribir(
         salida_dir / "contacto" / "index.html",

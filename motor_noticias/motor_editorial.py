@@ -11,7 +11,7 @@ from .models import Estado, OrigenIngreso, RevisionEstado
 from .calidad_editorial import evaluar_calidad
 from .eventos import relacion_editorial, ventana_desde
 from .fechas import momento_vigencia
-from .zona import fuera_de_zona
+from .zona import busqueda_sin_vinculo_local, fuera_de_zona
 from .scoring_editorial import (
     CLASIFICACION_URGENTE,
     cargar_config as _cargar_config_scoring,
@@ -251,6 +251,8 @@ def _rango_candidata(noticia: dict, solo_prioritarios: bool, base: int) -> Optio
       local menor, pero nunca entra una nacional común de relleno."""
     if fuera_de_zona(noticia):
         return None  # ni en franja ni de inmediato: no es de Libertador, Ledesma ni Jujuy
+    if busqueda_sin_vinculo_local(noticia):
+        return None  # búsqueda de persona de otra localidad: queda en la web, no en redes
     importante = base >= _cargar_config_scoring()["umbrales"]["importante"]
     territorio = noticia.get("territorio")
     if territorio in ("local", "departamental", "provincial"):
@@ -456,7 +458,7 @@ def resolver_urgentes(
     if comprometidas is None:
         comprometidas = db.noticias_comprometidas_desde(ventana_desde(ahora_utc))
     for urgente in db.candidatos_urgentes(usados, fecha_limite):
-        if fuera_de_zona(urgente):
+        if fuera_de_zona(urgente) or busqueda_sin_vinculo_local(urgente):
             continue
         # Una sola clasificación: el flag `urgente` solo vale si el scoring
         # editorial la sigue clasificando URGENTE ahora, o si un humano la

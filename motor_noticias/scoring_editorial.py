@@ -274,6 +274,48 @@ def _titulo_en_jujuy(noticia: dict) -> bool:
     return _menciona_alguno(titulo, _terminos_jujuy())
 
 
+# Descarte de URGENTE (24/12/2026): casos reales de diciembre que salían en
+# rojo sin serlo — un servicio que ya se normalizó, un corte PROGRAMADO, un
+# aniversario comercial, una encuesta política, una alerta para la Puna o la
+# Quebrada que no alcanza al Ramal. Siguen compitiendo en franja (y pueden
+# salir de inmediato si corresponde), pero nunca como URGENTE. Valores por
+# defecto en el código; el servidor puede ampliarlos con la clave
+# `descarte_urgente` de su configuración privada.
+DESCARTE_URGENTE_DEFECTO = {
+    "ya_resuelto": [
+        "se normalizo", "normalizo", "se normaliza", "normalizado", "normalizada",
+        "se restablecio", "restablecio", "restablecido", "restablecida", "restablecimiento",
+        "volvio la luz", "volvio el agua", "volvio el servicio", "ya hay luz", "repuso",
+    ],
+    "programado_o_agenda": [
+        "programado", "programada", "programados", "programadas", "festejara", "celebrara",
+        "aniversario", "inscripciones", "inscripcion", "sorteo", "boletos", "cronograma",
+    ],
+    "opinion_politica": ["encuesta", "encuestas", "sondeo", "opinion", "columna"],
+    "zona_lejana": ["puna", "quebrada", "humahuaca", "la quiaca", "abra pampa", "tilcara", "purmamarca", "susques"],
+    "zona_propia": [
+        "ledesma", "libertador", "ramal", "yungas", "calilegua", "fraile pintado", "caimancito",
+        "yuto", "san pedro", "toda la provincia", "toda jujuy", "todo jujuy", "en toda",
+    ],
+}
+
+
+def motivo_descarte_urgente(noticia: dict, config: Optional[dict] = None) -> Optional[str]:
+    """Motivo por el que una noticia NO puede ser URGENTE aunque el puntaje
+    alcance, o None. Mira solo el título (la señal de urgencia también sale
+    del título)."""
+    reglas = {**DESCARTE_URGENTE_DEFECTO, **((config or {}).get("descarte_urgente") or {})}
+    titulo = _sin_acentos(" ".join(noticia.get(c) or "" for c in ("titulo_original", "titulo_preparado")))
+    for motivo in ("ya_resuelto", "programado_o_agenda", "opinion_politica"):
+        if _menciona_alguno(titulo, reglas.get(motivo, ())):
+            return motivo
+    if _menciona_alguno(titulo, reglas.get("zona_lejana", ())) and not _menciona_alguno(
+        titulo, reglas.get("zona_propia", ())
+    ):
+        return "zona_lejana"
+    return None
+
+
 def _clasificar(noticia, territorio, base, componentes, fuertes, es_rutina, config):
     """URGENTE exige puntaje alto ANTES del bonus territorial Y urgencia
     temporal real (que esperar a la próxima franja le quite valor): ser
@@ -287,6 +329,9 @@ def _clasificar(noticia, territorio, base, componentes, fuertes, es_rutina, conf
         # El informe diario de clima/dólar tiene su franja fija (07:30).
         and not (noticia.get("url_normalizada") or "").startswith("https://ledesma-participa.local/informe-diario/")
     )
+    descarte = motivo_descarte_urgente(noticia, config) if puede_ser_urgente else None
+    if descarte:
+        puede_ser_urgente = False
     if puede_ser_urgente and territorio in TERRITORIOS_LOCALES:
         if base >= u["urgente_local"] and componentes["urgencia"] >= u["urgencia_minima_local"] and fuertes:
             return CLASIFICACION_URGENTE, (

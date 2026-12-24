@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import NamedTuple, Optional
 
 from .. import registro_publicaciones
-from ..zona import fuera_de_zona
+from ..zona import busqueda_sin_vinculo_local, fuera_de_zona
 from ..db import Database
 from ..dedupe import es_mismo_contenido, normalizar_url, palabras_clave, refieren_a_hecho_distinto
 from ..eventos import buscar_relacion, ventana_desde
@@ -26,7 +26,7 @@ from ..informe_diario_datos import PREFIJO_URL as PREFIJO_URL_INFORME
 from ..models import Estado, OrigenIngreso, RevisionEstado
 from ..motor_editorial import HORA_INFORME_DIARIO, ZONA_JUJUY, informe_diario_en_meta_habilitado
 from .cliente import ClienteMetaGraphAPI, ErrorClienteMeta
-from .contenido import generar_caption_instagram
+from .contenido import cuerpo_suficiente, generar_caption_instagram
 from .preparacion import ErrorPreparacionFacebook, preparar_publicacion, preparar_publicacion_story
 from .programacion import aprobar_si_elegible
 
@@ -485,8 +485,19 @@ def _publicar_noticia_en_clave(
     if noticia is None:
         return ResultadoFranja(fecha, clave, noticia_id, "sin_contenido")
     # Último control: una franja agendada antes del filtro tampoco sale.
-    if fuera_de_zona(noticia):
+    if fuera_de_zona(noticia) or busqueda_sin_vinculo_local(noticia):
         logger.info("Franja %s %s: noticia #%s fuera de la zona de cobertura, no se publica.", fecha, clave, noticia_id)
+        return ResultadoFranja(fecha, clave, noticia_id, "sin_contenido")
+
+    # Una publicación que sería solo un titular (sin una oración que
+    # explique qué pasó, o sin fuente atribuida) no sale (24/12/2026). No
+    # aplica a las piezas propias fijas: institucional, resumen e informe.
+    if (
+        noticia.get("origen_ingreso") not in (OrigenIngreso.INSTITUCIONAL.value, OrigenIngreso.RESUMEN_DIARIO.value)
+        and not (noticia.get("url_normalizada") or "").startswith(PREFIJO_URL_INFORME)
+        and not cuerpo_suficiente(noticia)
+    ):
+        logger.info("Franja %s %s: noticia #%s sin cuerpo explicativo o sin fuente, no se publica.", fecha, clave, noticia_id)
         return ResultadoFranja(fecha, clave, noticia_id, "sin_contenido")
 
     noticia = aprobar_si_elegible(db, noticia, ahora=ahora_utc)

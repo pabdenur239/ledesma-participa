@@ -1,5 +1,5 @@
 {
-  "_doc": "Contenido de la sección /el-nino/. Solo datos de organismos oficiales con su fecha. Actualizar este archivo cuando NOAA/SMN publiquen un informe nuevo; la página muestra 'Última actualización' desde 'actualizado' y avisa si pasaron más de 'dias_aviso_desactualizado' días. Nunca completar con datos no publicados.",
+  "_doc": "Contenido de la sección /el-nino/. El estado del ENSO (boletín de NOAA) y las alertas del SMN para Jujuy se actualizan solos (motor_noticias/el_nino_fuentes.py, en cada generación del sitio, con estado en data/el_nino_estado.json). Este archivo queda para lo que se carga a mano: textos fijos, pronósticos estacionales con su fecha real ('vigente_hasta' marca el fin del período) y el respaldo 'situacion' que se muestra solo si nunca se pudo leer NOAA. Nunca completar con datos no publicados.",
   "habilitada": true,
   "titulo": "EL NIÑO — Información y prevención para Libertador y Ledesma",
   "banner": "EL NIÑO: ¿Cómo puede afectar a Libertador y Ledesma? INFORMATE AQUÍ",
@@ -19,14 +19,16 @@
       "periodo": "octubre-noviembre-diciembre 2026",
       "publicado": "2026-09-30",
       "texto": "El pronóstico trimestral del SMN anticipa lluvias superiores a lo normal en gran parte del país (con mayor probabilidad en el Litoral) y precipitaciones inferiores a lo normal en el oeste del NOA. El informe señala que los modelos tienen incertidumbre. Este resumen no incluye un valor específico para el departamento Ledesma: consultá el informe completo antes de tomar decisiones. Último pronóstico trimestral que pude confirmar; si el SMN publica uno nuevo, esta sección se actualiza.",
-      "fuente_url": "https://www.smn.gob.ar/pronostico-trimestral"
+      "fuente_url": "https://www.smn.gob.ar/pronostico-trimestral",
+      "vigente_hasta": "2026-12-31"
     },
     {
       "organismo": "NOAA – Centro de Predicción del Clima (CPC)",
       "periodo": "hasta enero-marzo 2027",
       "publicado": "2026-10-08",
       "texto": "Evento de intensidad fuerte a muy fuerte probable hasta enero-marzo de 2027. Es una perspectiva sobre el estado del océano Pacífico, no una predicción de lluvias para Libertador y Ledesma.",
-      "fuente_url": "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_disc_oct2026/ensodisc.shtml"
+      "fuente_url": "https://www.cpc.ncep.noaa.gov/products/analysis_monitoring/enso_disc_oct2026/ensodisc.shtml",
+      "vigente_hasta": "2026-11-12"
     },
     {
       "organismo": "Organización Meteorológica Mundial (OMM)",
@@ -37,7 +39,7 @@
     }
   ],
   "impacto": {
-    "intro": "Qué podría significar para nuestra región. Son escenarios posibles, no una alerta inmediata ni un pronóstico confirmado para Libertador y Ledesma.",
+    "intro": "Qué podría significar para Jujuy y el norte argentino, con foco en Libertador y Ledesma. Son escenarios posibles, no una alerta inmediata ni un pronóstico confirmado.",
     "items": [
       {
         "tema": "Precipitaciones",

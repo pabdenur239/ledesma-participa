@@ -102,7 +102,9 @@ class TestPipelineConFixtureRSS(unittest.TestCase):
         )
         self.assertEqual(resultado, "preparada")
         self.assertEqual(noticia_fraile.territorio, "departamental")
-        self.assertTrue(noticia_fraile.urgente)
+        # 24/12/2026: un corte PROGRAMADO es servicio, no URGENTE (sale
+        # igual de inmediato por ser local, sin la identidad roja).
+        self.assertFalse(noticia_fraile.urgente)
 
     def test_noticia_provincial_ajena_queda_preparada_sin_relevancia_local_ni_urgente(self):
         resultados = ejecutar_pipeline(self.db, ColectorRSSDePrueba(self.contenido), self.redactor)

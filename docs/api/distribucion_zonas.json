@@ -192,9 +192,9 @@
    "redes": {
     "libertador": 0,
     "ledesma": 0,
-    "jujuy": 0,
+    "jujuy": 1,
     "otros": 0,
-    "total": 0
+    "total": 1
    }
   }
  }

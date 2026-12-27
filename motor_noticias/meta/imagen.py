@@ -152,6 +152,13 @@ def _envolver_texto_pixeles(dibujo, texto: str, fuente, ancho_maximo_px: int, ma
     return lineas
 
 
+def _controlado(titulo: str, resumen: str = "") -> tuple:
+    """Control editorial obligatorio (27/12/2026) del texto de la placa."""
+    from ..control_editorial import revisar_texto, revisar_titular
+
+    return revisar_titular(titulo or "").texto, revisar_texto(resumen or "").texto
+
+
 def _hash_contenido_placa(titulo: str, resumen: str, fuente: str, localidad: str) -> str:
     contenido = "|".join((titulo or "", resumen or "", fuente or "", localidad or ""))
     return hashlib.sha1(contenido.encode("utf-8")).hexdigest()[:16]
@@ -201,6 +208,7 @@ def generar_imagen_placa_png(titulo: str, resumen: str, fuente: str = "", locali
     """Placa 1080x1080 con la identidad negro/dorado de siempre. Todo el
     texto crítico (marca, titular, bajada, fuente) va dentro de la zona
     segura central que Instagram conserva en la miniatura de la grilla."""
+    titulo, resumen = _controlado(titulo, resumen)
     imagen = Image.new("RGB", (ANCHO_PLACA, ALTO_PLACA), COLOR_FONDO)
     dibujo = ImageDraw.Draw(imagen)
     ancho_maximo_px = ANCHO_PLACA - 2 * MARGEN_X
@@ -274,6 +282,7 @@ def generar_imagen_story_png(titulo: str, resumen: str, fuente: str = "", locali
     que exige Meta para Instagram Stories. Todo el texto queda impreso en la
     propia imagen: las Stories publicadas por la API no admiten un caption
     aparte, así que no hay contenido "que dependa" de otro paso."""
+    titulo, resumen = _controlado(titulo, resumen)
     imagen = Image.new("RGB", (ANCHO_STORY, ALTO_STORY), COLOR_FONDO)
     dibujo = ImageDraw.Draw(imagen)
     ancho_maximo_px = ANCHO_STORY - 2 * MARGEN_X_STORY
@@ -382,6 +391,7 @@ def generar_imagen_urgente_sin_foto_png(titulo: str, fuente: str = "") -> bytes:
     """Placa URGENTE para una noticia sin imagen: fondo rojo dominante,
     "URGENTE" grande, titular debajo en blanco (alto contraste) y la marca
     Ledesma Participa claramente presente arriba y en el pie."""
+    titulo, _ = _controlado(titulo)
     imagen = Image.new("RGB", (ANCHO_PLACA, ALTO_PLACA), COLOR_URGENTE)
     dibujo = ImageDraw.Draw(imagen)
     _encabezado_urgente(dibujo)
@@ -414,6 +424,7 @@ def generar_imagen_urgente_con_foto_png(foto: bytes, titulo: str) -> bytes:
     agrega la banda roja "URGENTE" arriba y el titular legible sobre una
     franja inferior oscura con filete rojo. Lanza `OSError`/`ValueError`
     si los bytes no son una imagen válida."""
+    titulo, _ = _controlado(titulo)
     imagen = _recortar_cuadrado(Image.open(io.BytesIO(foto)))
     dibujo = ImageDraw.Draw(imagen)
     _encabezado_urgente(dibujo)

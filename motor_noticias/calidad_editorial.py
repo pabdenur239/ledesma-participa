@@ -99,6 +99,12 @@ def problemas_de_texto(titulo: str, texto: str, config: Optional[dict] = None) -
             break
     if len(titulo) < 12:
         problemas.append("titular demasiado corto")
+    # Control editorial obligatorio (27/12/2026): un titular que sigue
+    # cortado o con signos sin cerrar después de la corrección automática
+    # no se selecciona (la franja toma otra candidata).
+    from .control_editorial import controlar
+
+    problemas.extend(f"control editorial: {p}" for p in controlar(titulo, cuerpo).problemas)
 
     texto_completo = f"{titulo}\n{cuerpo}"
     texto_completo_n = _norm(texto_completo)

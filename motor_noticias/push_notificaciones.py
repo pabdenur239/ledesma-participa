@@ -142,8 +142,12 @@ def _enviar_mensaje_fcm(noticia: dict) -> str:
     en dry-run, ver `enviar_push_pendientes`)."""
     from firebase_admin import messaging
 
+    from .control_editorial import controlar_noticia
+
     titulo = noticia.get("titulo_revisado") or noticia.get("titulo_preparado") or noticia.get("titulo_original") or ""
     texto = noticia.get("texto_revisado") or noticia.get("texto_preparado") or noticia.get("texto_original") or ""
+    control = controlar_noticia(noticia, titulo, texto)  # control editorial obligatorio (27/12/2026)
+    titulo, texto = control.titulo, control.texto
 
     mensaje = messaging.Message(
         notification=messaging.Notification(title=titulo.strip(), body=_resumen_breve(texto)),

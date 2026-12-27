@@ -172,7 +172,10 @@ class TestPiezasVisuales(unittest.TestCase):
     def test_titular_placa_corto(self):
         largo = "Investigan el homicidio de un jornalero en Fraile Pintado: aprehendieron a dos hombres en un operativo nocturno"
         self.assertEqual(iv.titular_placa(largo), "Investigan el homicidio de un jornalero en Fraile Pintado")
-        self.assertLessEqual(len(iv.titular_placa("uno " * 30).split()), iv.MAXIMO_PALABRAS_TITULAR)
+        # Desde el control editorial (27/12/2026) la placa nunca corta el
+        # titular con "…": sin separador natural va completo, más chico.
+        sin_separador = "Vecinos del barrio San Martín reclaman por la falta de agua potable desde hace tres semanas"
+        self.assertEqual(iv.titular_placa(sin_separador), sin_separador)
 
     def test_carrusel_3_a_5_placas_y_reel_solo_si_hay_datos(self):
         datos = iv.DatosPieza("Corte de agua en Libertador", "libertador", "Servicios", "servicio")

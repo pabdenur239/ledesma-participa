@@ -4,7 +4,8 @@ from pathlib import Path
 
 from ..db import Database
 from ..models import RevisionEstado
-from .contenido import ContenidoFacebook, _titulo_y_texto_finales, generar_contenido_facebook
+from ..control_editorial import registrar as registrar_control
+from .contenido import ContenidoFacebook, _titulo_y_texto_finales, control_editorial_de, generar_contenido_facebook
 from .identidad_visual import DatosPieza, generar_pieza_clima_dolar, generar_pieza_feed, generar_story_pieza
 from . import imagen as _imagen
 from .imagen import _hash_contenido_placa, normalizar_url_imagen, preparar_foto_publicable
@@ -15,6 +16,23 @@ from ..regla_imagenes import evaluar_imagen
 
 class ErrorPreparacionFacebook(RuntimeError):
     """Error controlado al preparar una publicación de Facebook."""
+
+
+class ErrorControlEditorial(ErrorPreparacionFacebook):
+    """El control editorial encontró un problema que no puede corregir sin
+    inventar (titular cortado o con signos sin cerrar): no se genera la
+    pieza gráfica ni se publica."""
+
+
+def exigir_control_editorial(noticia: dict, contexto: str) -> None:
+    """Control editorial obligatorio antes de generar placa/Story o
+    publicar: corrige, revalida y frena solo lo que no tiene arreglo."""
+    control = control_editorial_de(noticia)
+    registrar_control(f"{contexto} noticia #{noticia.get('id')}", control)
+    if not control.apto:
+        raise ErrorControlEditorial(
+            "Control editorial: " + "; ".join(control.problemas) + " (no se genera la pieza ni se publica)."
+        )
 
 
 def _es_url_remota(valor: str) -> bool:
@@ -95,6 +113,17 @@ def _resolver_imagen(noticia: dict, db: Optional[Database]) -> Tuple[Optional[st
             return _guardar_pieza("pieza", datos_pieza(noticia), str(foto), generar_pieza_feed), False
         return _placa(noticia), True
     if ruta_actual and Path(ruta_actual).is_file():
+        if (
+            noticia.get("imagen_generada_automaticamente")
+            and noticia.get("origen_ingreso") != "institucional"
+            and Path(ruta_actual).name.startswith("pieza_")
+        ):
+            # Placa propia ya generada: se rehace con el titular que pasó el
+            # control editorial (mismo archivo si el texto no cambió).
+            ruta = _placa(noticia)
+            if ruta != ruta_actual and db is not None and noticia.get("id") is not None:
+                db.actualizar_imagen_publicacion(noticia["id"], ruta, True)
+            return ruta, True
         if noticia.get("imagen_generada_automaticamente") or noticia.get("origen_ingreso") == "institucional":
             # Imagen propia ya configurada/persistida (institucional, placa
             # ya generada): se usa tal cual, como siempre.
@@ -167,6 +196,8 @@ def preparar_publicacion(
             "automática."
         )
 
+    exigir_control_editorial(noticia, "feed urgente" if urgente else "feed")
+
     contenido = generar_contenido_facebook(
         noticia, incluir_menciones=incluir_menciones, menciones=menciones, urgente=urgente
     )
@@ -224,4 +255,5 @@ def preparar_publicacion_story(noticia: dict, db: Optional[Database] = None) -> 
             "una Story automática para ella."
         )
 
+    exigir_control_editorial(noticia, "story")
     return _resolver_imagen_story(noticia, db)

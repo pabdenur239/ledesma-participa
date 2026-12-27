@@ -165,10 +165,16 @@ def parrafos_web(texto: str) -> List[str]:
 
 
 def _titulo_y_texto(noticia: dict) -> tuple:
+    """Título y texto para web/app, después del control editorial
+    obligatorio (27/12/2026). La URL de la nota sigue saliendo del título
+    sin corregir (`url_relativa_noticia`), para no romper enlaces ya
+    publicados."""
+    from ..control_editorial import controlar_noticia
     from ..redaccion.repeticiones import quitar_oraciones_repetidas
 
     texto = noticia.get("texto_revisado") or noticia.get("texto_preparado") or noticia.get("texto_original") or ""
-    return titulo_de(noticia), quitar_oraciones_repetidas(texto.strip())
+    control = controlar_noticia(noticia, titulo_de(noticia), quitar_oraciones_repetidas(texto.strip()))
+    return control.titulo, control.texto
 
 
 def _parsear_fecha(valor: Optional[str]) -> Optional[datetime]:
@@ -329,7 +335,7 @@ def _enriquecer(
     fecha_fuente_legible = ""
     if fuente_dt is not None and fecha_dt is not None and abs((fecha_dt - fuente_dt).total_seconds()) > 3600:
         fecha_fuente_legible = fecha_legible(fuente_dt, hora_fuente_conocida)
-    slug = slugify(titulo)
+    slug = slugify(titulo_de(noticia))
     return {
         "id": noticia["id"],
         "titulo": titulo,

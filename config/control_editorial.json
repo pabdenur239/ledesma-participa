@@ -1,0 +1,20 @@
+{
+  "_descripcion": "Control editorial obligatorio previo a toda publicación (motor_noticias/control_editorial.py). Corrige solo lo inequívoco (acentos, signos, artículos y preposiciones, concordancia del léxico) y vuelve a validar. Un titular cortado o con signos sin cerrar que no se puede arreglar con el título de la fuente no se convierte en placa ni se publica. Ampliar estas listas con casos reales; no agregar palabras cuya forma sin tilde sea otra palabra válida (esta/está, publico/publicó).",
+  "acentos": {},
+  "acentos_excluidos": [],
+  "sustantivos_masculinos": [],
+  "sustantivos_femeninos": [],
+  "adjetivos": [],
+  "erratas": {
+    "_descripcion": "Errata -> forma correcta (se corrige sola en el texto final).",
+    "fuetes": "fuertes",
+    "lluvas": "lluvias",
+    "goberno": "gobierno",
+    "munipalidad": "municipalidad",
+    "municipaliad": "municipalidad",
+    "secretria": "secretaría",
+    "minsterio": "ministerio",
+    "trancito": "tránsito",
+    "precipitaicones": "precipitaciones"
+  }
+}

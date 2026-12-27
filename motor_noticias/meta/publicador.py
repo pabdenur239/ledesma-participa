@@ -27,7 +27,7 @@ from ..models import Estado, OrigenIngreso, RevisionEstado
 from ..motor_editorial import HORA_INFORME_DIARIO, ZONA_JUJUY, informe_diario_en_meta_habilitado
 from .cliente import ClienteMetaGraphAPI, ErrorClienteMeta
 from .contenido import cuerpo_suficiente, generar_caption_instagram
-from .preparacion import ErrorPreparacionFacebook, preparar_publicacion, preparar_publicacion_story
+from .preparacion import ErrorControlEditorial, ErrorPreparacionFacebook, preparar_publicacion, preparar_publicacion_story
 from .programacion import aprobar_si_elegible
 
 logger = logging.getLogger("motor_noticias.meta.publicador")
@@ -625,6 +625,9 @@ def _publicar_noticia_en_clave(
         contenido = preparar_publicacion(
             noticia, dry_run=True, db=db, urgente=clave.startswith("urgente-")
         )
+    except ErrorControlEditorial as error:
+        logger.error("Franja %s %s bloqueada: %s", fecha, clave, error)
+        return ResultadoFranja(fecha, clave, noticia["id"], "bloqueada_control_editorial")
     except ErrorPreparacionFacebook as error:
         logger.error("Franja %s %s bloqueada: %s", fecha, clave, error)
         return ResultadoFranja(fecha, clave, noticia["id"], "bloqueada_sin_imagen")

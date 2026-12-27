@@ -446,3 +446,28 @@ ETAPA 4 = TERMINADA. Sin funcionalidades nuevas.
 - Mayor producción de Reels.
 - Integración futura de UniFeed dentro de Ledesma Participa cuando UniFeed
   esté terminado.
+
+## Control editorial obligatorio (27/12/2026)
+
+`motor_noticias/control_editorial.py` + `config/control_editorial.json`. Todo
+texto pasa por acá antes de salir: copy de Facebook/Instagram
+(`meta/contenido.py`, con segunda validación del copy armado), placas de feed,
+urgentes y Stories (`meta/preparacion.py`, `meta/identidad_visual.py`,
+`meta/imagen.py`), envío final a Meta (`meta/cliente._texto_publicable`, cubre
+también publicidad propia y Reels), web/app (`sitio/generador.py`; la URL de la
+nota sigue saliendo del título sin corregir para no romper enlaces) y push.
+- Corrige solo lo inequívoco y revalida hasta que una pasada no cambia nada:
+  espacios y signos, ¿ de apertura, acentos de lista cerrada y -ción/-sión,
+  «de el»/«a el», y→e / o→u, palabras gramaticales repetidas, concordancia
+  artículo-sustantivo y sustantivo-adjetivo del léxico, mayúscula inicial.
+  No toca nombres propios ni siglas en medio de la oración.
+- Titular cortado: se completa con la misma frase del texto, o se usa el de la
+  fuente, o se quita la cita final en suspenso / las palabras colgadas. Si nada
+  sirve (o quedan signos sin cerrar), no se genera la placa ni se publica
+  (`ErrorControlEditorial`, franja `bloqueada_control_editorial`) y
+  `calidad_editorial` no lo selecciona.
+- La placa ya no recorta el titular con «…»: va completo con letra más chica.
+- Ampliar el léxico solo en el JSON y con caso real; nunca agregar palabras cuya
+  forma sin tilde sea otra palabra válida (esta/está, ultima/última, publico).
+- Sin servicios pagos ni modelos: reglas locales en Python puro.
+- No cubre lo que publica /opt/gestion-redes (n8n, fuera de este repo).

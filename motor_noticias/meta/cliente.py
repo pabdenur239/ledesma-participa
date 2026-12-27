@@ -24,6 +24,18 @@ PAGE_ID_DEFAULT = "1174992842373499"
 TIMEOUT_DEFAULT_SEGUNDOS = 30
 
 
+
+def _texto_publicable(texto: str) -> str:
+    """Última barrera del control editorial obligatorio (27/12/2026): todo
+    texto que se envía a Meta (feed, Instagram, Reels, publicidad propia)
+    se corrige y revalida acá, sea cual sea el circuito que lo armó."""
+    from ..control_editorial import registrar, revisar_texto
+
+    revision = revisar_texto(texto or "")
+    if revision.correcciones or revision.problemas:
+        registrar("envío a Meta", revision)
+    return revision.texto
+
 class ErrorClienteMeta(RuntimeError):
     """Error controlado del cliente de la Graph API de Meta. El mensaje
     nunca incluye el token de acceso: no forma parte de las respuestas de
@@ -256,17 +268,18 @@ class ClienteMetaGraphAPI:
         que Meta confirmó, o un ResultadoDryRun si dry_run=True."""
         endpoint_foto = f"{GRAPH_API_BASE}/{self.page_id}/photos"
         endpoint_post = f"{GRAPH_API_BASE}/{self.page_id}/feed"
+        texto_post = _texto_publicable(contenido.post_principal)
         if dry_run:
             return ResultadoDryRun(
                 dry_run=True,
                 page_id=self.page_id,
                 endpoint_post=endpoint_post,
                 endpoint_comentario="",
-                texto_post_principal=contenido.post_principal,
+                texto_post_principal=texto_post,
                 texto_primer_comentario=contenido.primer_comentario,
             )
         photo_id = self._subir_foto_sin_publicar(endpoint_foto, Path(ruta_imagen))
-        return self._crear_post_feed_con_foto(endpoint_post, contenido.post_principal, photo_id)
+        return self._crear_post_feed_con_foto(endpoint_post, texto_post, photo_id)
 
     def alojar_imagen_para_story(self, ruta_imagen: Path, dry_run: bool = True) -> str:
         """Sube una imagen a Facebook como foto NO publicada (`published=false`)
@@ -300,13 +313,14 @@ class ClienteMetaGraphAPI:
         después el post real en `/{page_id}/feed`."""
         endpoint_foto = f"{GRAPH_API_BASE}/{self.page_id}/photos"
         endpoint_post = f"{GRAPH_API_BASE}/{self.page_id}/feed"
+        texto_post = _texto_publicable(contenido.post_principal)
         if dry_run:
             return ResultadoDryRun(
                 dry_run=True,
                 page_id=self.page_id,
                 endpoint_post=endpoint_post,
                 endpoint_comentario="",
-                texto_post_principal=contenido.post_principal,
+                texto_post_principal=texto_post,
                 texto_primer_comentario=contenido.primer_comentario,
             )
         if not self.tiene_token_configurado():
@@ -321,7 +335,7 @@ class ClienteMetaGraphAPI:
         )
         resultado_foto = self._peticion_json(endpoint_foto, cuerpo_foto, content_type_foto)
         photo_id = _photo_id_desde_respuesta_no_publicada(resultado_foto)
-        return self._crear_post_feed_con_foto(endpoint_post, contenido.post_principal, photo_id)
+        return self._crear_post_feed_con_foto(endpoint_post, texto_post, photo_id)
 
     def obtener_url_publica_foto(self, photo_id: str) -> str:
         """Consulta la Graph API para obtener la URL pública (CDN) de una
@@ -439,6 +453,7 @@ class ClienteMetaGraphAPI:
         media_id real que Meta confirmó, o un ResultadoDryRun si dry_run=True."""
         endpoint_media = f"{GRAPH_API_BASE}/{self.ig_user_id}/media"
         endpoint_publish = f"{GRAPH_API_BASE}/{self.ig_user_id}/media_publish"
+        caption = _texto_publicable(caption)
         if dry_run:
             return ResultadoDryRun(
                 dry_run=True,
@@ -545,6 +560,7 @@ class ClienteMetaGraphAPI:
         igual principio que `publicar_foto_facebook` (adjunta el archivo,
         nunca depende de hosting propio). Devuelve el video_id real."""
         endpoint = f"{GRAPH_API_BASE}/{self.page_id}/video_reels"
+        descripcion = _texto_publicable(descripcion)
         if dry_run:
             return ""
         if not self.tiene_token_configurado():
@@ -613,6 +629,7 @@ class ClienteMetaGraphAPI:
 
         endpoint_media = f"{GRAPH_API_BASE}/{self.ig_user_id}/media"
         endpoint_publish = f"{GRAPH_API_BASE}/{self.ig_user_id}/media_publish"
+        caption = _texto_publicable(caption)
         if dry_run:
             return ""
         if not self.tiene_token_configurado():

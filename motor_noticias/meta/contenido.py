@@ -94,12 +94,35 @@ def _resena_breve(texto: str, longitud_maxima: int) -> str:
     return recorte.rstrip(",.;: ") + "…"
 
 
-def _titulo_y_texto_finales(noticia: dict):
-    titulo = noticia.get("titulo_revisado") or noticia.get("titulo_preparado") or ""
+def control_editorial_de(noticia: dict):
+    """Control editorial obligatorio (27/12/2026) sobre el título y el texto
+    finales: corrige y revalida antes de armar copy, placa o Story."""
+    from ..control_editorial import ResultadoControl, controlar_noticia
     from ..redaccion.repeticiones import quitar_oraciones_repetidas
 
+    titulo = noticia.get("titulo_revisado") or noticia.get("titulo_preparado") or ""
     texto = noticia.get("texto_revisado") or noticia.get("texto_preparado") or ""
-    return titulo_publico(noticia, titulo), quitar_oraciones_repetidas(texto)
+    control = controlar_noticia(noticia, titulo, quitar_oraciones_repetidas(texto))
+    return ResultadoControl(
+        titulo_publico(noticia, control.titulo), control.texto, control.correcciones,
+        control.problemas, control.advertencias,
+    )
+
+
+def _titulo_y_texto_finales(noticia: dict):
+    control = control_editorial_de(noticia)
+    return control.titulo, control.texto
+
+
+def _revalidar_copy(copy: str) -> str:
+    """Segunda validación sobre la pieza ya armada (encabezado, párrafos,
+    fuente, CTA): lo que todavía aparezca se corrige antes de publicar."""
+    from ..control_editorial import registrar, revisar_texto
+
+    revision = revisar_texto(copy)
+    if revision.correcciones:
+        registrar("copy armado", revision)
+    return revision.texto
 
 
 def parrafos_copy(texto: str) -> List[str]:
@@ -264,7 +287,7 @@ def generar_contenido_facebook(
     menciones_activas = list(menciones) if (incluir_menciones and menciones) else []
     hashtags = generar_hashtags(noticia.get("localidad"), config)
 
-    partes = [_cuerpo_publicacion(noticia, incluir_enlace=True, urgente=urgente)]
+    partes = [_revalidar_copy(_cuerpo_publicacion(noticia, incluir_enlace=True, urgente=urgente))]
     if menciones_activas:
         partes.append(" ".join(menciones_activas))
     partes.append(" ".join(hashtags))
@@ -283,4 +306,6 @@ def generar_caption_instagram(noticia: dict, config: Optional[dict] = None, urge
     ledesmaparticipa.com.ar."""
     config = config or _cargar_config()
     hashtags = generar_hashtags(noticia.get("localidad"), config)
-    return "\n\n".join([_cuerpo_publicacion(noticia, incluir_enlace=False, urgente=urgente), " ".join(hashtags)])
+    return "\n\n".join(
+        [_revalidar_copy(_cuerpo_publicacion(noticia, incluir_enlace=False, urgente=urgente)), " ".join(hashtags)]
+    )

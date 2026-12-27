@@ -65,11 +65,14 @@ def _fuente(peso: str, tamano: int) -> ImageFont.FreeTypeFont:
 
 
 def titular_placa(titulo: str, maximo_palabras: int = MAXIMO_PALABRAS_TITULAR) -> str:
-    """Titular corto para la placa (~8–10 palabras principales). Prefiere
-    cortar en un separador natural (":", " - ", ",") antes que a mitad de
-    frase; si no hay, recorta palabras con "…". El titular completo va
-    siempre en el texto de la publicación."""
-    titulo = re.sub(r"\s+", " ", (titulo or "").strip())
+    """Titular corto para la placa (~8–10 palabras principales). Pasa por el
+    control editorial y prefiere quedarse con la primera parte completa
+    antes de un separador natural (":", " - ", ","). Desde el 27/12/2026
+    nunca se recorta a mitad de frase con "…": si no hay separador, va el
+    titular completo y la fuente se achica para que entre."""
+    from ..control_editorial import revisar_titular
+
+    titulo = revisar_titular(re.sub(r"\s+", " ", (titulo or "").strip())).texto
     palabras = titulo.split(" ")
     # "Aproximado": hasta un 30% más se deja completo (cortar a mitad de
     # frase quita más sentido del que aporta acortar dos palabras).
@@ -78,12 +81,9 @@ def titular_placa(titulo: str, maximo_palabras: int = MAXIMO_PALABRAS_TITULAR) -
     for separador in (": ", " - ", " — ", ", ", "; "):
         if separador in titulo:
             primera = titulo.split(separador, 1)[0].strip()
-            if 4 <= len(primera.split(" ")) <= maximo_palabras:
+            if 4 <= len(primera.split(" ")) <= maximo_palabras and revisar_titular(primera).apto:
                 return primera
-    recorte = palabras[:maximo_palabras]
-    while recorte and len(recorte[-1]) <= 3:  # no terminar en "de", "la", "y"…
-        recorte.pop()
-    return " ".join(recorte).rstrip(",.;:") + "…"
+    return titulo
 
 
 def _envolver(dibujo: ImageDraw.ImageDraw, texto: str, fuente, ancho_maximo: int) -> List[str]:
@@ -104,13 +104,15 @@ def _envolver(dibujo: ImageDraw.ImageDraw, texto: str, fuente, ancho_maximo: int
 def _titular_ajustado(dibujo, texto: str, ancho: int, maximo_lineas: int, tamanos: Sequence[int]):
     """(fuente, líneas) con el tamaño más grande que entra en
     `maximo_lineas`: el titular siempre domina la pieza."""
-    for tamano in tamanos:
+    # Si no entra en los tamaños de diseño, se achica más; nunca se quitan
+    # líneas (un titular cortado no se publica, 27/12/2026).
+    extra = tuple(t for t in (52, 48, 44, 40, 36) if t < tamanos[-1])
+    for tamano in tuple(tamanos) + extra:
         fuente = _fuente("ExtraBold", tamano)
         lineas = _envolver(dibujo, texto, fuente, ancho)
         if len(lineas) <= maximo_lineas:
             return fuente, lineas
-    fuente = _fuente("ExtraBold", tamanos[-1])
-    return fuente, _envolver(dibujo, texto, fuente, ancho)[:maximo_lineas]
+    return fuente, lineas
 
 
 def _pastilla(dibujo, xy, texto: str, fondo, color_texto, tamano: int = 28) -> int:

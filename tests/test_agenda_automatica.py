@@ -34,13 +34,21 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # todo el módulo: ningún test de acá prueba esa integración (eso vive en
 # tests/test_continuo_runner.py), así que nunca debe tener ese efecto real.
 def setUpModule():
-    global _parche_publicacion_y_sitio
+    global _parche_publicacion_y_sitio, _parche_cuota
     _parche_publicacion_y_sitio = patch("motor_noticias.continuo_runner._ejecutar_publicacion_y_sitio")
     _parche_publicacion_y_sitio.start()
+    # Mecánica de franjas anterior al plan del 28/12/2026 (cuota local
+    # probada en tests/test_plan_editorial_28_12.py).
+    _parche_cuota = patch(
+        "motor_noticias.motor_editorial._config_cuota_local",
+        return_value={"proporcion": 0.0, "dias": 7, "piso_no_local": None},
+    )
+    _parche_cuota.start()
 
 
 def tearDownModule():
     _parche_publicacion_y_sitio.stop()
+    _parche_cuota.stop()
 
 
 class BaseCicloTest(unittest.TestCase):

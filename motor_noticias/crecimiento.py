@@ -313,7 +313,76 @@ def generar_informe(db, hoy: date, snapshot: dict, db_medicion=None, directorio_
         ranking, alcances, contenidos, por_dia, informe["web"]["notas_abiertas_ayer"], promedio_web
     )
     informe["alertas_fuentes"] = _alertas_fuentes(db)
+    informe["plan_28_12"] = seguimiento_plan(db, hoy, facebook, instagram, contenidos)
     return informe
+
+
+# Plan editorial 28/12/2026: meta de control y aspiracional (seguidores
+# combinados FB + IG) y proporción de noticias locales.
+META_CONTROL = {"fecha": "2027-01-31", "seguidores": 3000}
+META_ASPIRACIONAL = {"fecha": "2027-05-01", "seguidores": 20000}
+REELS_SEMANALES_OBJETIVO = 7
+
+
+def _semanas_hasta(hoy: date, fecha_iso: str) -> float:
+    return max((date.fromisoformat(fecha_iso) - hoy).days, 0) / 7
+
+
+def seguimiento_plan(db, hoy: date, facebook: dict, instagram: dict, contenidos: list) -> dict:
+    from .motor_editorial import estado_cuota_local
+
+    ahora = datetime.combine(hoy, datetime.min.time(), tzinfo=timezone.utc)
+    cuota = estado_cuota_local(db, ahora)
+    fb, ig = facebook.get("seguidores"), instagram.get("seguidores")
+    combinados = fb + ig if isinstance(fb, int) and isinstance(ig, int) else None
+    metas = {}
+    for nombre, meta in (("control", META_CONTROL), ("aspiracional", META_ASPIRACIONAL)):
+        semanas = _semanas_hasta(hoy, meta["fecha"])
+        faltan = meta["seguidores"] - combinados if combinados is not None else None
+        metas[nombre] = {
+            **meta,
+            "faltan": faltan if faltan is not None else NO_DISPONIBLE,
+            "por_semana_necesarios": (round(faltan / semanas) if faltan is not None and semanas else NO_DISPONIBLE),
+        }
+    from .reels_semanales import DIRECTORIO_DEFAULT, _leer_registro
+
+    desde_7d = (hoy - timedelta(days=7)).isoformat()
+    reels = sum(1 for c in contenidos if c.get("visual_format") == "REEL") + sum(
+        1 for r in _leer_registro(DIRECTORIO_DEFAULT)
+        if desde_7d <= r["fecha"] < hoy.isoformat() and r.get("facebook", {}).get("estado") == "publicado"
+    )
+    return {
+        "seguidores_combinados": combinados if combinados is not None else NO_DISPONIBLE,
+        "metas": metas,
+        "proporcion_local": {
+            "locales": cuota["locales"], "total": cuota["total"], "dias": cuota["dias"],
+            "proporcion": round(cuota["proporcion"], 2) if cuota["proporcion"] is not None else NO_DISPONIBLE,
+            "objetivo": cuota["objetivo"],
+        },
+        "reels_7d": {"publicados": reels, "objetivo": REELS_SEMANALES_OBJETIVO},
+    }
+
+
+def _lineas_plan(plan: Optional[dict]) -> list:
+    if not plan:
+        return []
+    local = plan["proporcion_local"]
+    proporcion = local["proporcion"]
+    texto_prop = f"{round(proporcion * 100)} %" if isinstance(proporcion, float) else proporcion
+    lineas = [
+        "",
+        "PLAN EDITORIAL 28/12",
+        f"- noticias locales/departamentales en Facebook ({local['dias']} días): {local['locales']} de {local['total']} "
+        f"({texto_prop}; objetivo {round(local['objetivo'] * 100)} %)",
+        f"- seguidores combinados FB+IG: {plan['seguidores_combinados']}",
+    ]
+    for nombre, meta in plan["metas"].items():
+        lineas.append(
+            f"- meta {nombre} {meta['seguidores']} al {meta['fecha']}: faltan {meta['faltan']}, "
+            f"necesarios por semana {meta['por_semana_necesarios']}"
+        )
+    lineas.append(f"- reels publicados en 7 días: {plan['reels_7d']['publicados']} (objetivo {plan['reels_7d']['objetivo']})")
+    return lineas
 
 
 def _alertas_fuentes(db) -> list:
@@ -384,6 +453,7 @@ def informe_texto(informe: dict) -> str:
             f"- {f['puntaje']:>5} {f['content_id']} [{f['territorio']}/{f['visual_format']}] "
             f"IG:{f['interaccion_ig'] if f['interaccion_ig'] is not None else 'N/D'} web:{f['aperturas_web']} — {f['titulo'][:70]}"
         )
+    lineas += _lineas_plan(informe.get("plan_28_12"))
     lineas += ["", "ALERTAS"]
     lineas += [f"- [{a['tipo']}] {a['detalle']}" for a in informe["alertas"]] or ["- ninguna"]
     lineas += ["", "FUENTES (caídas, vacías o sin texto)"]

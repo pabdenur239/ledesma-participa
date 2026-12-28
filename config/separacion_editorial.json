@@ -1,0 +1,5 @@
+{
+  "_descripcion": "Plan editorial 28/12/2026: la comunicación periodística de Ledesma Participa va separada de la publicidad de DOSIS y de la comunicación partidaria. Una noticia que nombra el comercio propio no sale por ningún circuito periodístico automático; una que nombra al concejal solo sale si una persona la aprobó en el panel. Los términos se comparan sin acentos ni mayúsculas, como palabra completa. La publicidad (ESPACIO COMERCIAL) tiene su propio módulo y no pasa por acá.",
+  "comercio_propio": ["dosis jeans", "dosis.jeans", "dosisjeans"],
+  "comunicacion_partidaria": ["abdenur"]
+}

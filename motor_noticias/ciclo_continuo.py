@@ -38,7 +38,6 @@ from .collectors.rss_paulina_cocina import PaulinaCocinaRSSCollector
 from .collectors.rss_prensa_jujuy import ErrorRecoleccionRSS, PrensaJujuyRSSCollector
 from .collectors.rss_regionales import InfoYungasRSSCollector, JujuyAlMomentoRSSCollector, TribunoJujuyRSSCollector
 from .collectors.rss_somosjujuy import ErrorRecoleccionSomosJujuy, SomosJujuyRSSCollector
-from .collectors.rss_tmz import TMZRSSCollector
 from .collectors.rss_todojujuy import ErrorRecoleccionTodoJujuy, TodoJujuyRSSCollector
 from .db import Database
 from .institucional import reservar_franja_institucional
@@ -86,7 +85,9 @@ FUENTES_CONTINUAS = (
     # fuentes para el detalle de qué se descartó y por qué.
     ("paparazzi", PaparazziRSSCollector, ErrorRecoleccionRSSGenerico),
     ("caras", CarasRSSCollector, ErrorRecoleccionRSSGenerico),
-    ("tmz", TMZRSSCollector, ErrorRecoleccionRSSGenerico),
+    # TMZ dado de baja el 28/12/2026 (plan editorial): respondía 403 en cada
+    # ciclo (más de 5.000 errores seguidos) y no aporta noticias locales. El
+    # collector queda en el repo, fuera del ciclo.
     ("bbc-mundo", BBCMundoRSSCollector, ErrorRecoleccionRSSGenerico),
     ("france24-espanol", France24EspanolRSSCollector, ErrorRecoleccionRSSGenerico),
     ("paulina-cocina", PaulinaCocinaRSSCollector, ErrorRecoleccionRSSGenerico),

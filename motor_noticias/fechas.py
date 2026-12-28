@@ -100,3 +100,69 @@ def fecha_legible(momento: Optional[datetime], hora_conocida: bool = True) -> st
     if not hora_conocida:
         return dia
     return f"{dia}, {local.hour:02d}:{local.minute:02d} hs"
+
+
+# ---------------------------------------------------------------------------
+# Referencias de fecha vencidas (plan editorial 28/12/2026). Caso real: «Este
+# martes comienza el pago del aguinaldo» salió el miércoles; una alerta «para
+# este miércoles» salió el jueves. El título (o la primera oración) promete
+# un día que ya pasó cuando la publicación sale: la nota no va a redes.
+# ---------------------------------------------------------------------------
+
+_DIAS_SEMANA = ("lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo")
+_RE_DIA_RELATIVO = re.compile(
+    r"\b(?:este|esta|el proximo|la proxima|proximo|para el|para este)\s+"
+    r"(lunes|martes|miercoles|jueves|viernes|sabado|domingo)\b"
+)
+# «esta mañana», «esta tarde», «esta noche», «hoy»: el mismo día de la fuente.
+_RE_MISMO_DIA = re.compile(r"\b(?:hoy|esta manana|esta tarde|esta noche)\b")
+# «mañana» como día siguiente (no «por la mañana», «de la mañana», «esta mañana»).
+_RE_MANANA = re.compile(r"(?<!\bla )(?<!\besta )\bmanana\b")
+
+
+def _plano_fecha(texto: str) -> str:
+    import unicodedata
+
+    sin = unicodedata.normalize("NFKD", texto or "")
+    return "".join(c for c in sin if not unicodedata.combining(c)).lower()
+
+
+def _primera_oracion(texto: str) -> str:
+    texto = (texto or "").strip()
+    corte = re.search(r"[.!?](\s|$)", texto)
+    return texto[: corte.end()] if corte else texto[:280]
+
+
+def dia_referido(noticia: dict) -> Optional[datetime]:
+    """Día (en Jujuy) al que se refiere el titular o la primera oración con
+    una referencia relativa («este martes», «hoy», «mañana»), contado desde
+    la publicación en la fuente (o el ingreso). None si no hay referencia."""
+    base = momento_fuente(noticia) or momento_ingreso(noticia)
+    if base is None:
+        return None
+    base_local = base.astimezone(ZONA_JUJUY).replace(hour=0, minute=0, second=0, microsecond=0)
+    texto = _plano_fecha(" ".join(
+        [noticia.get("titulo_preparado") or noticia.get("titulo_original") or "",
+         _primera_oracion(noticia.get("texto_preparado") or noticia.get("texto_original") or "")]
+    ))
+    fechas = []
+    for coincidencia in _RE_DIA_RELATIVO.finditer(texto):
+        objetivo = _DIAS_SEMANA.index(coincidencia.group(1))
+        fechas.append(base_local + timedelta(days=(objetivo - base_local.weekday()) % 7))
+    if _RE_MISMO_DIA.search(texto):
+        fechas.append(base_local)
+    if _RE_MANANA.search(texto):
+        fechas.append(base_local + timedelta(days=1))
+    # La referencia más tardía decide: «hoy y mañana» sigue vigente mañana.
+    return max(fechas) if fechas else None
+
+
+def referencia_temporal_vencida(noticia: dict, ahora: Optional[datetime] = None) -> bool:
+    """True si el día que nombra la nota ya pasó al momento de publicar."""
+    referido = dia_referido(noticia)
+    if referido is None:
+        return False
+    hoy = (ahora or datetime.now(timezone.utc)).astimezone(ZONA_JUJUY).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    return referido < hoy

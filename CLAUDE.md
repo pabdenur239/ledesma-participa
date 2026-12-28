@@ -471,3 +471,38 @@ nota sigue saliendo del título sin corregir para no romper enlaces) y push.
   forma sin tilde sea otra palabra válida (esta/está, ultima/última, publico).
 - Sin servicios pagos ni modelos: reglas locales en Python puro.
 - No cubre lo que publica /opt/gestion-redes (n8n, fuera de este repo).
+
+## Plan editorial del 28/12/2026 (orden de Pablo)
+
+- **Cuota local** (`config/agenda.json` → `proporcion_minima_local` 0.5,
+  `ventana_dias_proporcion_local` 7; `motor_editorial.estado_cuota_local`):
+  mientras lo publicado en Facebook en los últimos 7 días (sin institucional,
+  resumen ni informe) tenga menos de la mitad de Libertador/departamento
+  Ledesma, en las franjas gana una local/departamental apta y una de otro
+  territorio solo entra con base ≥ `importante`. Reemplaza, mientras dure la
+  cuota, la regla «ser local suma pero no garantiza ganar». Las urgentes e
+  inmediatas extraordinarias no cambian.
+- **TMZ** fuera de `FUENTES_CONTINUAS` (403 permanente, sin aporte local).
+- **Fechas vencidas** (`fechas.referencia_temporal_vencida`): «este martes»,
+  «hoy», «mañana» en el título o la primera oración, contados desde la fecha
+  de la fuente; si ese día ya pasó, no sale a redes (agenda y publicador).
+- **URGENTE** solo con señal de riesgo real
+  (`scoring_editorial.SENALES_RIESGO_REAL_DEFECTO`); «sin heridos» / daños
+  materiales y alerta amarilla sin naranja/roja no llevan el rótulo.
+- **Separación** (`separacion_editorial.py`, `config/separacion_editorial.json`):
+  una nota que nombra a DOSIS no sale por circuitos periodísticos; una que
+  nombra al concejal solo con aprobación humana. DOSIS fuera de la rotación
+  de ESPACIO COMERCIAL (`"activo": false` en `config/publicidad.json`).
+- **Series**: la frase de «Argentinos que dejaron huella» no se repite en 120 días.
+- **Copy**: en notas locales y alertas/servicios, CTA que invita a mandar fotos
+  o videos por privado (nunca en policiales, salud o política); «En la zona: …»
+  solo si la fuente nombra lugares de la zona; «Informado el dd/mm» si el
+  texto no dice cuándo.
+- **Reels** (`reels_semanales.py`, `config/reels.json`): hasta 7 por semana,
+  uno por día desde las 19:30, sobre la placa vertical de una nota local ya
+  publicada (o alerta/servicio de Jujuy), 18 s, sin audio, rotulado como
+  pieza editada. Corre en el Motor Continuo. Requiere `ffmpeg` en el servidor.
+- **Seguimiento**: el informe interno de crecimiento suma la proporción
+  local, seguidores combinados frente a 3.000 al 31/1/2027 y 20.000 al
+  1/5/2027, y Reels de la semana.
+- No cubre lo que corre en `/opt/gestion-redes` (respuestas a comentarios).

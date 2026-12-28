@@ -172,6 +172,19 @@ def figura_del_dia(fecha_iso: str, cfg: dict) -> Optional[dict]:
     return validas[(dias // cfg["cada_dias"]) % len(validas)]
 
 
+DIAS_SIN_REPETIR_FRASE = 120
+
+
+def _frase_usada_hace_poco(db, figura: dict, fecha: str, dias: int) -> bool:
+    desde = (datetime.strptime(fecha, "%Y-%m-%d") - timedelta(days=dias)).strftime("%Y-%m-%d")
+    fila = db.conn.execute(
+        "SELECT 1 FROM noticias WHERE url_normalizada LIKE ? AND url_normalizada != ? "
+        "AND texto_original LIKE ? AND fecha_recoleccion >= ? LIMIT 1",
+        ("%ledesma-participa.local/huella/%", _url_huella(fecha), f"%{figura['frase']}%", desde),
+    ).fetchone()
+    return fila is not None
+
+
 def _url_huella(fecha: str) -> str:
     return normalizar_url(f"https://ledesma-participa.local/huella/{fecha}")
 
@@ -224,5 +237,9 @@ def reservar_franja_huella(
     if figura is None:
         return EntradaAgenda(fecha, hora, "normal", None, None, "sin_candidato")
     existente = db.obtener_por_url(_url_huella(fecha))
+    if existente is None and _frase_usada_hace_poco(db, figura, fecha, int(cfg.get("dias_sin_repetir", DIAS_SIN_REPETIR_FRASE))):
+        # Plan editorial 28/12/2026: la misma frase no vuelve a salir (caso
+        # real: la de Borges repetida, con alcance de 12 y 31 personas).
+        return EntradaAgenda(fecha, hora, "normal", None, None, "sin_candidato")
     noticia_id = existente["id"] if existente else _crear_noticia_huella(db, fecha, ahora_local, figura)
     return _reservar(db, fecha, hora, "institucional", noticia_id)

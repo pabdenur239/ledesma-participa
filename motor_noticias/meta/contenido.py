@@ -233,6 +233,104 @@ def cuerpo_suficiente(noticia: dict) -> bool:
     return bool(atribucion(noticia).fuente)
 
 
+# Plan editorial 28/12/2026 ------------------------------------------------
+# Lugares de la zona que, nombrados por la FUENTE en una nota provincial,
+# se suman al copy como «En la zona: …» (solo si la fuente los nombra: nunca
+# se infiere el impacto local).
+LUGARES_ZONA = (
+    ("libertador general san martin", "Libertador General San Martín"),
+    ("libertador", "Libertador General San Martín"),
+    ("calilegua", "Calilegua"),
+    ("fraile pintado", "Fraile Pintado"),
+    ("caimancito", "Caimancito"),
+    ("yuto", "Yuto"),
+    ("el talar", "El Talar"),
+    ("departamento ledesma", "el departamento Ledesma"),
+    ("ledesma", "el departamento Ledesma"),
+    ("ramal", "la zona del Ramal"),
+)
+# Invitación a vecinos a mandar fotos o videos (notas locales y alertas de
+# clima o servicios). Nunca en policiales, salud o temas sensibles.
+CTAS_COMUNIDAD = (
+    "¿Tenés fotos o videos de lo que pasa en tu barrio? Mandalos por mensaje privado: publicamos solo con tu permiso y sin datos personales.",
+    "Si estás en la zona, contanos por mensaje privado cómo está tu barrio. Podés mandar fotos o videos; los usamos solo con tu permiso.",
+    "¿Lo viste de cerca? Mandanos tu foto o video por mensaje privado. Damos crédito y no mostramos menores, patentes ni domicilios.",
+)
+CATEGORIAS_SIN_INVITACION = ("policiales", "salud", "politica")
+_RE_TIEMPO = re.compile(
+    r"(?i)\b(hoy|ayer|ma[nñ]ana|anoche|esta (?:tarde|noche)|lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|"
+    r"enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|\d{1,2}/\d{1,2}|"
+    r"\d{1,2}(?::\d{2})?\s*(?:hs|horas|h)\b|madrugada|mediod[ií]a)"
+)
+
+
+def _plano(texto: str) -> str:
+    return _sin_acentos(texto or "")
+
+
+def lugares_zona_en_fuente(noticia: dict) -> List[str]:
+    texto = _plano(f"{noticia.get('titulo_original') or ''} {noticia.get('texto_original') or ''}")
+    encontrados: List[str] = []
+    cubierto = texto
+    for clave, nombre in LUGARES_ZONA:
+        patron = re.compile(rf"(?<!\w){re.escape(clave)}(?!\w)")
+        if patron.search(cubierto):
+            if nombre not in encontrados:
+                encontrados.append(nombre)
+            cubierto = patron.sub(" ", cubierto)
+    return encontrados
+
+
+def linea_impacto_local(noticia: dict, parrafos: List[str]) -> Optional[str]:
+    """Para una nota de Jujuy (provincial) cuya fuente nombra lugares de la
+    zona que el copy no menciona: «En la zona: la información incluye a …»."""
+    if etiqueta_territorio_copy(noticia) != "JUJUY":
+        return None
+    copy_norm = _plano(" ".join(parrafos))
+    faltan = [
+        n for n in lugares_zona_en_fuente(noticia)
+        if _plano(n.replace("el departamento ", "").replace("la zona del ", "")) not in copy_norm
+    ]
+    if not faltan:
+        return None
+    lista = faltan[0] if len(faltan) == 1 else ", ".join(faltan[:-1]) + " y " + faltan[-1]
+    return f"En la zona: la información de la fuente incluye a {lista}."
+
+
+def _categoria_de(noticia: dict) -> Optional[str]:
+    try:
+        from ..categorias import clasificar_categoria
+
+        return clasificar_categoria(noticia).get("valor")
+    except Exception:  # la categoría solo decide el CTA: nunca frena el copy
+        return None
+
+
+def invita_a_comunidad(noticia: dict) -> bool:
+    if noticia.get("requiere_revision_especial") or noticia.get("origen_ingreso") in ("institucional", "resumen_diario"):
+        return False
+    if _categoria_de(noticia) in CATEGORIAS_SIN_INVITACION:
+        return False
+    territorio = etiqueta_territorio_copy(noticia)
+    if territorio in ("LIBERTADOR", "DEPARTAMENTO LEDESMA"):
+        return True
+    return territorio == "JUJUY" and _categoria_de(noticia) == "servicios"
+
+
+def linea_cuando(noticia: dict, parrafos: List[str]) -> Optional[str]:
+    """Si el texto no dice cuándo pasó, se agrega la fecha en que lo informó
+    la fuente (dato real, nunca inferido)."""
+    if _RE_TIEMPO.search(" ".join(parrafos)):
+        return None
+    from ..fechas import ZONA_JUJUY, momento_fuente
+
+    momento = momento_fuente(noticia)
+    if momento is None:
+        return None
+    local = momento.astimezone(ZONA_JUJUY)
+    return f"Informado el {local.day:02d}/{local.month:02d}."
+
+
 def cta_para(noticia: dict, hay_nota_propia: bool = True) -> str:
     """CTA variable; si la nota propia todavía no está publicada en
     ledesmaparticipa.com.ar, nunca uno que remita a ella."""
@@ -245,13 +343,20 @@ def _cuerpo_publicacion(noticia: dict, incluir_enlace: bool, urgente: bool = Fal
 
     titulo, texto = _titulo_y_texto_finales(noticia)
     partes = [encabezado_copy(noticia, titulo, urgente)]
-    partes.extend(parrafos_copy(texto))
+    parrafos = parrafos_copy(texto)
+    partes.extend(parrafos)
+    for extra in (linea_impacto_local(noticia, parrafos), linea_cuando(noticia, parrafos)):
+        if extra:
+            partes.append(extra)
     autoria = atribucion(noticia)
     propia = url_nota_propia_publica(noticia)
     cierre = []
     if autoria.fuente:
         cierre.append(f"Fuente: {autoria.etiqueta}")
-    cierre.append(cta_para(noticia, hay_nota_propia=propia is not None))
+    if invita_a_comunidad(noticia):
+        cierre.append(CTAS_COMUNIDAD[(noticia.get("id") or 0) % len(CTAS_COMUNIDAD)])
+    else:
+        cierre.append(cta_para(noticia, hay_nota_propia=propia is not None))
     if incluir_enlace and propia:
         # Destino principal: siempre la nota propia verificada. La fuente
         # queda atribuida arriba ("Fuente: ..."); nunca se sustituye el

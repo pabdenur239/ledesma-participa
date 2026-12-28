@@ -10,7 +10,8 @@ from .entretenimiento import es_entretenimiento_o_curiosidad
 from .models import Estado, OrigenIngreso, RevisionEstado
 from .calidad_editorial import evaluar_calidad
 from .eventos import relacion_editorial, ventana_desde
-from .fechas import momento_vigencia
+from .fechas import momento_vigencia, referencia_temporal_vencida
+from .separacion_editorial import motivo_separacion
 from .zona import busqueda_sin_vinculo_local, fuera_de_zona
 from .scoring_editorial import (
     CLASIFICACION_URGENTE,
@@ -85,6 +86,55 @@ PROPORCION_MINIMA_CONTENIDO_PROPIO_DEFAULT = 0.7
 # contenido propio solo reemplaza a externas de prioridad provincial o
 # inferior (provincial / nacional / temática / entretenimiento).
 TERRITORIOS_PROTEGIDOS_MEZCLA = ("local", "departamental")
+
+
+# Plan editorial 28/12/2026 (orden de Pablo): al menos la mitad de lo que
+# sale en redes tiene que ser de Libertador, Calilegua o el departamento
+# Ledesma. Se mide sobre lo publicado en Facebook en los últimos días (sin
+# institucional, resumen ni informe). Mientras la proporción esté por debajo:
+# en las franjas una local/departamental apta gana a cualquier otra, y una
+# de otro territorio solo entra si es importante de verdad (no hay relleno
+# provincial ni nacional). Las alertas extraordinarias siguen por su circuito
+# inmediato. Configurable en `config/agenda.json`.
+PROPORCION_MINIMA_LOCAL_DEFAULT = 0.5
+VENTANA_DIAS_PROPORCION_LOCAL_DEFAULT = 7
+TERRITORIOS_CUOTA_LOCAL = ("local", "departamental")
+
+
+def _config_cuota_local(path: Optional[Path] = None) -> dict:
+    try:
+        with open(path or CONFIG_AGENDA_PATH, encoding="utf-8") as f:
+            config = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        config = {}
+    return {
+        "proporcion": float(config.get("proporcion_minima_local", PROPORCION_MINIMA_LOCAL_DEFAULT)),
+        "dias": int(config.get("ventana_dias_proporcion_local", VENTANA_DIAS_PROPORCION_LOCAL_DEFAULT)),
+        "piso_no_local": config.get("piso_no_local_bajo_cuota"),
+    }
+
+
+def estado_cuota_local(db: Database, ahora_utc: Optional[datetime] = None, config: Optional[dict] = None) -> dict:
+    """Locales/departamentales sobre el total de noticias publicadas en
+    Facebook en la ventana (sin piezas propias fijas)."""
+    config = config or _config_cuota_local()
+    ahora_utc = (ahora_utc or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    territorios = db.territorios_publicados_desde((ahora_utc - timedelta(days=config["dias"])).isoformat())
+    locales = sum(1 for t in territorios if t in TERRITORIOS_CUOTA_LOCAL)
+    total = len(territorios)
+    return {
+        "locales": locales,
+        "total": total,
+        "proporcion": (locales / total) if total else None,
+        "objetivo": config["proporcion"],
+        "dias": config["dias"],
+    }
+
+
+def _bajo_cuota_local(locales: int, total: int, objetivo: float) -> bool:
+    if objetivo <= 0:
+        return False
+    return total == 0 or (locales / total) < objetivo
 
 
 CONFIG_INFORME_DIARIO_PATH = Path(__file__).resolve().parent.parent / "config" / "informe_diario.json"
@@ -303,6 +353,12 @@ def _apta_para_circuito_automatico(
     vigencia = momento_vigencia(noticia)
     if vigencia is not None and vigencia < ahora_utc - timedelta(hours=ANTIGUEDAD_MAXIMA_HORAS):
         return False
+    # «Este martes…» cuando el martes ya pasó (plan editorial 28/12/2026).
+    if referencia_temporal_vencida(noticia, ahora_utc):
+        return False
+    # Periodismo separado de DOSIS y de la comunicación partidaria.
+    if motivo_separacion(noticia):
+        return False
     if evaluar_calidad(noticia).accion == "retener":
         return False
     if comprometidas is not None:
@@ -325,6 +381,8 @@ def _buscar_candidato_cascada(
     comprometidas: Optional[list] = None,
     cache_eventos: Optional[dict] = None,
     piso_base: Optional[int] = None,
+    prioridad_local: bool = False,
+    piso_no_local: Optional[int] = None,
 ) -> Optional[dict]:
     """Selección por scoring editorial único (2/10/2026, reemplaza a la
     cascada territorial rígida): reúne TODAS las candidatas aptas (ya sin
@@ -351,10 +409,17 @@ def _buscar_candidato_cascada(
         if rango is None or evaluacion["base"] < minimo or evaluacion["clima_rutinario"]:
             # Mejor una franja vacía que contenido sin valor informativo.
             continue
+        es_local = noticia.get("territorio") in TERRITORIOS_CUOTA_LOCAL
+        if prioridad_local and not es_local and evaluacion["base"] < (
+            piso_no_local if piso_no_local is not None else _cargar_config_scoring()["umbrales"]["importante"]
+        ):
+            # Debajo de la cuota local no hay relleno de otro territorio.
+            continue
         penalizacion = penalizacion_repeticion(
             noticia, evaluacion, comprometidas or [], ahora_utc, cache=cache_temas
         )
         clave = (
+            (0 if es_local else 1) if prioridad_local else 0,
             -(evaluacion["total"] - penalizacion),
             rango,
             conteo_categorias.get(noticia.get("categoria_tematica"), 0) if rango == _RANGO_TEMATICA else 0,
@@ -366,7 +431,7 @@ def _buscar_candidato_cascada(
     for clave, noticia in ordenadas:
         if _apta_para_circuito_automatico(db, noticia, comprometidas, cache_eventos, ahora_utc):
             mejor = noticia
-            if clave[1] == _RANGO_TEMATICA:
+            if clave[2] == _RANGO_TEMATICA:
                 categoria = noticia.get("categoria_tematica")
                 conteo_categorias[categoria] = conteo_categorias.get(categoria, 0) + 1
             break
@@ -604,6 +669,14 @@ def generar_agenda(
     piso_base = (
         _cargar_config_scoring()["umbrales"]["importante"] if _hubo_inmediata_reciente(db, fecha, ahora_utc) else None
     )
+    config_cuota = _config_cuota_local()
+    cuota = estado_cuota_local(db, ahora_utc, config_cuota)
+    cuota_locales, cuota_total = cuota["locales"], cuota["total"]
+    for entrada_previa in entradas:
+        # Urgentes/inmediatas recién reservadas en esta corrida: cuentan ya.
+        if entrada_previa.estado == "creado" and entrada_previa.noticia_id:
+            cuota_total += 1
+            cuota_locales += int(entrada_previa.territorio in TERRITORIOS_CUOTA_LOCAL)
     # Cuenta, dentro de esta corrida, cuántas veces se usó cada categoría
     # temática de diversificación: alimenta `_buscar_candidato_tematico`
     # para preferir la menos usada (evitar monotonía sin cuota rígida).
@@ -727,6 +800,8 @@ def generar_agenda(
         candidato = _buscar_candidato_cascada(
             db, usados_para_busqueda, fecha_limite, conteo_categorias_tematicas, ahora_utc,
             comprometidas_franja, cache_eventos, piso_base,
+            prioridad_local=_bajo_cuota_local(cuota_locales, cuota_total, config_cuota["proporcion"]),
+            piso_no_local=config_cuota["piso_no_local"],
         )
 
         # Regla de mezcla editorial (>=50% contenido propio en franjas
@@ -761,6 +836,9 @@ def generar_agenda(
         if candidato:
             usados.add(candidato["id"])
             _registrar_normal(candidato)
+            if candidato.get("estado") != Estado.PUBLICADA.value:
+                cuota_total += 1
+                cuota_locales += int(candidato.get("territorio") in TERRITORIOS_CUOTA_LOCAL)
             if all(n.get("id") != candidato["id"] for n in comprometidas):
                 comprometidas.append(candidato)
             if candidato["id"] == id_existente_noticia:

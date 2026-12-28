@@ -1,0 +1,10 @@
+{
+  "_descripcion": "Reels semanales (plan editorial 28/12/2026): hasta 'por_semana' Reels de 18 s, como máximo uno por día, desde 'hora_minima' (hora de Jujuy). Se editan solos sobre la misma placa vertical que ya se publica como Story de una noticia del día (texto real, identidad propia, sin audio), con prioridad local/departamental y, si no hay, una alerta o servicio de Jujuy. Nunca policiales, salud, política ni notas con revisión especial. No inventa imágenes ni registros: el rótulo del texto aclara que es una pieza editada. Un video propio o enviado por vecinos con permiso se edita a mano en Canva.",
+  "habilitado": true,
+  "por_semana": 7,
+  "hora_minima": "19:30",
+  "duracion_segundos": 18,
+  "conservar_archivos": 10,
+  "categorias_excluidas": ["policiales", "salud", "politica"],
+  "rotulo": "Pieza editada por Ledesma Participa con la información de esta nota."
+}

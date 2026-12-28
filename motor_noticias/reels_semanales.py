@@ -187,7 +187,7 @@ def publicar_reel_del_dia(
         return "temprano"
     directorio = Path(directorio or DIRECTORIO_DEFAULT)
     registro = _leer_registro(directorio)
-    item = next((r for r in registro if r["fecha"] == fecha), None)
+    item = next((r for r in registro if r["fecha"] == fecha and not r.get("descartada")), None)
     if item is None:
         if reels_de_la_semana(registro, fecha) >= int(config.get("por_semana", 7)):
             return "cupo_semanal"
@@ -196,11 +196,20 @@ def publicar_reel_del_dia(
             return "sin_candidata"
         from .meta.preparacion import preparar_publicacion_story
 
-        ruta_placa = Path(preparar_publicacion_story(noticia, db=db))
         ruta_mp4 = directorio / f"reel_{fecha}_{noticia['id']}.mp4"
         if generar_video is None:
             from .meta.video import generar_video_reel as generar_video
-        generar_video(ruta_placa.read_bytes(), ruta_mp4, float(config.get("duracion_segundos", 18)))
+        try:
+            ruta_placa = Path(preparar_publicacion_story(noticia, db=db))
+            generar_video(ruta_placa.read_bytes(), ruta_mp4, float(config.get("duracion_segundos", 18)))
+        except Exception as error:
+            # Sin placa válida o sin ffmpeg: esta nota queda descartada para
+            # Reel (no se reintenta en cada ciclo) y se prueba con otra.
+            registro.append({"fecha": fecha, "noticia_id": noticia["id"], "descartada": True,
+                             "motivo": type(error).__name__})
+            _guardar_registro(directorio, registro)
+            logger.warning("Reel del día %s: nota #%s sin video (%s).", fecha, noticia["id"], type(error).__name__)
+            return "sin_video"
         item = {
             "fecha": fecha, "noticia_id": noticia["id"], "ruta_mp4": str(ruta_mp4),
             "facebook": {"estado": "pendiente"}, "instagram": {"estado": "pendiente"},

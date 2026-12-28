@@ -271,3 +271,21 @@ def test_generar_agenda_con_cuota_activa_no_falla(db):
     entradas = me.generar_agenda(db, horarios=("23:59",), ahora=datetime.now(me.ZONA_JUJUY).replace(hour=8))
     normales = [e for e in entradas if e.tipo == "normal"]
     assert normales and all(e.territorio in (None, "local", "departamental") or e.territorio != "provincial" for e in normales)
+
+
+def test_reel_sin_ffmpeg_descarta_la_nota_y_no_insiste(db, tmp_path):
+    from motor_noticias import reels_semanales as rs
+
+    ahora = datetime(2026, 12, 28, 23, 0, tzinfo=UTC)
+    local = _noticia(db, "local", titulo="Libertador: arreglan la plaza", estado=Estado.PUBLICADA.value, ahora=ahora)
+    _publicar_fb(db, local, ahora - timedelta(hours=1))
+
+    def _falla(*a):
+        raise RuntimeError("sin ffmpeg")
+
+    with patch("motor_noticias.meta.preparacion.preparar_publicacion_story", return_value=str(tmp_path / "p.png")), \
+            patch.object(rs, "_categoria", return_value="general"):
+        (tmp_path / "p.png").write_bytes(b"x")
+        config = {"habilitado": True, "hora_minima": "19:30", "por_semana": 7}
+        assert rs.publicar_reel_del_dia(db, ahora=ahora, config=config, directorio=tmp_path, generar_video=_falla) == "sin_video"
+        assert rs.publicar_reel_del_dia(db, ahora=ahora, config=config, directorio=tmp_path, generar_video=_falla) == "sin_candidata"

@@ -228,6 +228,22 @@
     "otros": 0,
     "total": 7
    }
+  },
+  "2026-12-28": {
+   "portada": {
+    "libertador": 5,
+    "ledesma": 5,
+    "jujuy": 14,
+    "otros": 0,
+    "total": 24
+   },
+   "redes": {
+    "libertador": 0,
+    "ledesma": 0,
+    "jujuy": 0,
+    "otros": 0,
+    "total": 0
+   }
   }
  }
 }

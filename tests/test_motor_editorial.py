@@ -19,6 +19,26 @@ AHORA = datetime(2026, 8, 12, 12, 0, 0, tzinfo=timezone.utc)
 _CONTADOR = itertools.count(1)
 
 
+
+# Estas pruebas cubren la mecánica de franjas anterior al plan editorial del
+# 28/12/2026; la cuota local se prueba en tests/test_plan_editorial_28_12.py.
+_SIN_CUOTA_LOCAL = {"proporcion": 0.0, "dias": 7, "piso_no_local": None}
+
+
+def _apagar_cuota_local():
+    parche = patch("motor_noticias.motor_editorial._config_cuota_local", return_value=_SIN_CUOTA_LOCAL)
+    parche.start()
+    return parche
+
+
+def setUpModule():
+    global _parche_cuota
+    _parche_cuota = _apagar_cuota_local()
+
+
+def tearDownModule():
+    _parche_cuota.stop()
+
 def _iso(delta: timedelta = timedelta()) -> str:
     return (AHORA - delta).isoformat()
 

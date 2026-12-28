@@ -155,11 +155,18 @@ class DatabasePublicidad:
 # -- Rotación -----------------------------------------------------------------
 
 
+def comercios_activos(config: dict) -> List[dict]:
+    """Comercios que entran en la rotación. Un comercio con `"activo": false`
+    queda fuera (plan editorial 28/12/2026: la publicidad de DOSIS, comercio
+    del propietario, ya no sale en la página del medio)."""
+    return [c for c in config["comercios"] if c.get("activo", True)]
+
+
 def elegir_comercio(config: dict, historial: List[dict]) -> dict:
     """Rotación equitativa: el comercio con menos turnos asignados; a
     igualdad, el que hace más tiempo que no sale; a igualdad, el orden del
     archivo de configuración."""
-    comercios = config["comercios"]
+    comercios = comercios_activos(config)
     turnos = {c["id"]: 0 for c in comercios}
     ultima = {c["id"]: "" for c in comercios}
     for fila in historial:
@@ -367,6 +374,10 @@ def publicar_publicidad_del_dia(
             fecha, config.get("hora", "18:00"), comercio["id"], imagen, generar_texto(comercio, config)
         )
     comercio = next(c for c in config["comercios"] if c["id"] == publicidad["comercio_id"])
+    if not comercio.get("activo", True):
+        # Ya asignada a un comercio que salió de la rotación (DOSIS, 28/12/2026):
+        # no se publica.
+        return ResultadoPublicidad(fecha, None, "comercio_inactivo")
     ruta_feed, ruta_story = generar_imagenes(comercio, publicidad["imagen"], config, raiz, directorio_salida)
     texto = publicidad["texto"]
 

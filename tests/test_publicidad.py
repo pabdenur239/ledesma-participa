@@ -61,14 +61,32 @@ def _publicar(tmp_path, db, fecha, cliente, config):
     )
 
 
-def test_rotacion_equitativa_entre_los_tres(tmp_path, config):
+def test_rotacion_equitativa_entre_los_activos(tmp_path, config):
+    # DOSIS (comercio del propietario) salió de la rotación el 28/12/2026.
+    db = DatabasePublicidad(tmp_path / "p.db")
+    cliente = ClienteFalso()
+    comercios = [_publicar(tmp_path, db, f"2026-10-{d:02d}", cliente, config).comercio_id for d in range(1, 7)]
+    assert comercios[:2] == ["un_clasico", "wifi_lumetto"]
+    assert Counter(comercios) == {"un_clasico": 3, "wifi_lumetto": 3}
+
+
+def test_rota_imagenes_de_un_mismo_comercio(tmp_path, config):
+    config = {**config, "comercios": [dict(c, activo=True) for c in config["comercios"]]}
     db = DatabasePublicidad(tmp_path / "p.db")
     cliente = ClienteFalso()
     comercios = [_publicar(tmp_path, db, f"2026-10-{d:02d}", cliente, config).comercio_id for d in range(1, 10)]
     assert comercios[:3] == ["dosis_jeans", "un_clasico", "wifi_lumetto"]
-    assert Counter(comercios) == {"dosis_jeans": 3, "un_clasico": 3, "wifi_lumetto": 3}
     imagenes = [f["imagen"] for f in db.historial() if f["comercio_id"] == "dosis_jeans"]
     assert imagenes == ["dosis_01.jpg", "dosis_02.jpg", "dosis_03.jpg"]
+
+
+def test_publicidad_ya_asignada_a_comercio_inactivo_no_sale(tmp_path, config):
+    db = DatabasePublicidad(tmp_path / "p.db")
+    cliente = ClienteFalso()
+    activa = {**config, "comercios": [dict(c, activo=True) for c in config["comercios"]]}
+    db.crear_publicidad("2026-10-02", "18:00", "dosis_jeans", "dosis_01.jpg", "📢 ESPACIO COMERCIAL\n\nDOSIS Jeans")
+    assert _publicar(tmp_path, db, "2026-10-02", cliente, config).resultado == "comercio_inactivo"
+    assert _publicar(tmp_path, db, "2026-10-02", cliente, activa).comercio_id == "dosis_jeans"
 
 
 def test_una_sola_publicacion_por_dia_e_idempotente(tmp_path, config):
@@ -107,5 +125,5 @@ def test_imagenes_de_entrada_existen(config):
             assert (RAIZ / config["directorio_imagenes"] / imagen).exists()
 
 
-def test_eleccion_sin_historial_es_el_primero(config):
-    assert elegir_comercio(config, [])["id"] == "dosis_jeans"
+def test_eleccion_sin_historial_es_el_primero_activo(config):
+    assert elegir_comercio(config, [])["id"] == "un_clasico"

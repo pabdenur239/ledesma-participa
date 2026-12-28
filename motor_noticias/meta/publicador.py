@@ -23,7 +23,9 @@ from ..db import Database
 from ..dedupe import es_mismo_contenido, normalizar_url, palabras_clave, refieren_a_hecho_distinto
 from ..eventos import buscar_relacion, ventana_desde
 from ..informe_diario_datos import PREFIJO_URL as PREFIJO_URL_INFORME
+from ..fechas import referencia_temporal_vencida
 from ..models import Estado, OrigenIngreso, RevisionEstado
+from ..separacion_editorial import motivo_separacion
 from ..motor_editorial import HORA_INFORME_DIARIO, ZONA_JUJUY, informe_diario_en_meta_habilitado
 from .cliente import ClienteMetaGraphAPI, ErrorClienteMeta
 from .contenido import cuerpo_suficiente, generar_caption_instagram
@@ -500,8 +502,26 @@ def _publicar_noticia_en_clave(
         logger.info("Franja %s %s: noticia #%s sin cuerpo explicativo o sin fuente, no se publica.", fecha, clave, noticia_id)
         return ResultadoFranja(fecha, clave, noticia_id, "sin_contenido")
 
+    # Plan editorial 28/12/2026: una nota cuyo «este martes» / «hoy» ya pasó
+    # al momento de publicar no sale (agendada antes, vencida ahora).
+    es_pieza_fija = noticia.get("origen_ingreso") in (
+        OrigenIngreso.INSTITUCIONAL.value, OrigenIngreso.RESUMEN_DIARIO.value
+    ) or (noticia.get("url_normalizada") or "").startswith(PREFIJO_URL_INFORME)
+    if not es_pieza_fija and referencia_temporal_vencida(noticia, ahora_utc):
+        logger.info("Franja %s %s: noticia #%s con fecha ya vencida, no se publica.", fecha, clave, noticia_id)
+        return ResultadoFranja(fecha, clave, noticia_id, "sin_contenido")
+
     noticia = aprobar_si_elegible(db, noticia, ahora=ahora_utc)
     if noticia["revision_estado"] != RevisionEstado.APROBADA.value:
+        return ResultadoFranja(fecha, clave, noticia["id"], "pendiente_revision_humana")
+
+    # Periodismo separado del comercio propio (nunca) y de la comunicación
+    # partidaria (solo con aprobación de una persona).
+    separacion = None if es_pieza_fija else motivo_separacion(noticia)
+    if separacion == "comercio_propio":
+        logger.info("Franja %s %s: noticia #%s nombra el comercio propio, no se publica.", fecha, clave, noticia_id)
+        return ResultadoFranja(fecha, clave, noticia["id"], "sin_contenido")
+    if separacion == "comunicacion_partidaria":
         return ResultadoFranja(fecha, clave, noticia["id"], "pendiente_revision_humana")
 
     # La publicación institucional diaria (motor_noticias.institucional) es

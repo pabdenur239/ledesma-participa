@@ -447,6 +447,20 @@ class Database:
         cur = self.conn.execute(query, params)
         return [dict(fila) for fila in cur.fetchall()]
 
+    def territorios_publicados_desde(self, desde: str) -> list:
+        """Territorio de cada noticia publicada en Facebook desde `desde`
+        (`programacion_meta.publicada_en`), sin piezas propias fijas
+        (institucional, resumen del día, informe diario): base de la cuota
+        local del plan editorial del 28/12/2026."""
+        cur = self.conn.execute(
+            "SELECT n.territorio FROM programacion_meta pm JOIN noticias n ON n.id = pm.noticia_id "
+            "WHERE pm.red_social = 'facebook' AND pm.estado = 'publicado' AND pm.publicada_en >= ? "
+            "AND COALESCE(n.origen_ingreso, 'automatico') NOT IN ('institucional', 'resumen_diario') "
+            "AND COALESCE(n.url_normalizada, '') NOT LIKE 'https://ledesma-participa.local/informe-diario/%'",
+            (desde,),
+        )
+        return [fila[0] for fila in cur.fetchall()]
+
     def noticias_de_fuentes_recientes(self, nombres_fuente: list, fecha_limite: str) -> list:
         """Noticias no descartadas de un conjunto de fuentes dado (pensado
         para las fuentes primarias oficiales de `contenido_propio`, ver

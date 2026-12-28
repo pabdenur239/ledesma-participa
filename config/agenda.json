@@ -3,5 +3,8 @@
   "publicacion_meta_automatica": true,
   "proporcion_minima_contenido_propio": 0.7,
   "solo_territorios_prioritarios": true,
-  "solo_zona_jujuy": true
+  "solo_zona_jujuy": true,
+  "proporcion_minima_local": 0.5,
+  "ventana_dias_proporcion_local": 7,
+  "_cuota_local": "Plan editorial 28/12/2026: al menos la mitad de lo publicado en Facebook (últimos 7 días, sin institucional/resumen/informe) debe ser de Libertador, Calilegua o el departamento Ledesma. Debajo de esa proporción, en las franjas gana una local/departamental apta y una de otro territorio solo entra si su puntaje base llega a 'importante' (o a piso_no_local_bajo_cuota si se define)."
 }

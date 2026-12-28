@@ -297,7 +297,25 @@ DESCARTE_URGENTE_DEFECTO = {
         "ledesma", "libertador", "ramal", "yungas", "calilegua", "fraile pintado", "caimancito",
         "yuto", "san pedro", "toda la provincia", "toda jujuy", "todo jujuy", "en toda",
     ],
+    # Plan editorial 28/12/2026: «URGENTE» solo ante riesgo real. Un hecho
+    # sin heridos o con daños materiales, o un aviso amarillo, se publica
+    # sin el rótulo.
+    "sin_riesgo_real": [
+        "sin heridos", "sin lesionados", "sin victimas", "sin victimas fatales", "fuera de peligro",
+        "solo danos materiales", "danos materiales", "sin consecuencias", "sin personas heridas",
+    ],
+    "alerta_leve": ["alerta amarilla", "aviso amarillo", "nivel amarillo"],
+    "alerta_grave": ["alerta naranja", "alerta roja", "nivel naranja", "nivel rojo", "aviso naranja", "aviso rojo"],
 }
+
+# Señales fuertes que son riesgo real para la gente (vida, salud, servicios
+# esenciales, rutas, emergencias): solo con una de estas en el título una
+# noticia puede llevar «URGENTE» (28/12/2026). Economía, política, elecciones,
+# transporte o un accidente sin heridos ya no alcanzan.
+SENALES_RIESGO_REAL_DEFECTO = (
+    "catastrofe", "conmocion", "incendio", "corte_servicio", "corte_ruta", "alerta_meteorologica",
+    "alerta_severa", "busqueda_persona", "heridos", "gravedad", "salud_publica", "temperatura_extrema",
+)
 
 
 def motivo_descarte_urgente(noticia: dict, config: Optional[dict] = None) -> Optional[str]:
@@ -306,13 +324,17 @@ def motivo_descarte_urgente(noticia: dict, config: Optional[dict] = None) -> Opt
     del título)."""
     reglas = {**DESCARTE_URGENTE_DEFECTO, **((config or {}).get("descarte_urgente") or {})}
     titulo = _sin_acentos(" ".join(noticia.get(c) or "" for c in ("titulo_original", "titulo_preparado")))
-    for motivo in ("ya_resuelto", "programado_o_agenda", "opinion_politica"):
+    for motivo in ("ya_resuelto", "programado_o_agenda", "opinion_politica", "sin_riesgo_real"):
         if _menciona_alguno(titulo, reglas.get(motivo, ())):
             return motivo
     if _menciona_alguno(titulo, reglas.get("zona_lejana", ())) and not _menciona_alguno(
         titulo, reglas.get("zona_propia", ())
     ):
         return "zona_lejana"
+    if _menciona_alguno(titulo, reglas.get("alerta_leve", ())) and not _menciona_alguno(
+        titulo, reglas.get("alerta_grave", ())
+    ):
+        return "alerta_leve"
     return None
 
 
@@ -332,6 +354,8 @@ def _clasificar(noticia, territorio, base, componentes, fuertes, es_rutina, conf
     descarte = motivo_descarte_urgente(noticia, config) if puede_ser_urgente else None
     if descarte:
         puede_ser_urgente = False
+    senales_riesgo = tuple(config.get("senales_riesgo_real") or SENALES_RIESGO_REAL_DEFECTO)
+    fuertes = [f for f in fuertes if f in senales_riesgo]
     if puede_ser_urgente and territorio in TERRITORIOS_LOCALES:
         if base >= u["urgente_local"] and componentes["urgencia"] >= u["urgencia_minima_local"] and fuertes:
             return CLASIFICACION_URGENTE, (

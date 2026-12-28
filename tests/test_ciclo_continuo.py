@@ -65,7 +65,6 @@ class TestCicloContinuoEstructura(unittest.TestCase):
                 "infobae",
                 "paparazzi",
                 "caras",
-                "tmz",
                 "bbc-mundo",
                 "france24-espanol",
                 "paulina-cocina",

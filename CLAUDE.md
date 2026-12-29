@@ -506,3 +506,15 @@ nota sigue saliendo del título sin corregir para no romper enlaces) y push.
   local, seguidores combinados frente a 3.000 al 31/1/2027 y 20.000 al
   1/5/2027, y Reels de la semana.
 - No cubre lo que corre en `/opt/gestion-redes` (respuestas a comentarios).
+
+## Reels formato noticiero (29/12/2026)
+
+`motor_noticias/reels_noticiero.py` + `config/reels_noticiero.json`: locución
+(Kokoro-82M local, voz ef_dora), música propia según el tema
+(`motor_noticias/assets_reels/`, ver LICENCIAS.md; tragedias sin música),
+subtítulos sincronizados palabra por palabra, titular y datos clave animados,
+apertura y cierre de marca, control de calidad técnico (`verificar`). Solo
+genera el video. La publicación automática de Reels está SUSPENDIDA
+(`config/reels_modalidades.json` habilitado=false) hasta que el propietario
+apruebe el formato; después se integra en `motor_noticias/reels.py` (hoy solo
+en el servidor) en lugar de `armar`. Demo: `scripts/videos/demo_reel_noticiero.py`.

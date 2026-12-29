@@ -48,3 +48,4 @@ data/informes/
 # salidas de video (locales)
 scripts/videos/salidas/
 scripts/videos/config_voces.json
+data/modelos/

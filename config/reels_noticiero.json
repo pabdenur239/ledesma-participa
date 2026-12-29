@@ -1,0 +1,220 @@
+{
+  "_descripcion": "Reels con formato de noticiero (orden del 29/12/2026): locución en español argentino, música según la noticia, subtítulos sincronizados, titular y datos clave animados, apertura y cierre de marca. Solo genera el video; la publicación la decide config/reels_modalidades.json (suspendida hasta la aprobación del propietario).",
+  "voz": {
+    "nombre": "Kokoro-82M, voz ef_dora (femenina), español latinoamericano; local y gratuita",
+    "modelo": "data/modelos/voz/kokoro-multi-lang-v1_0",
+    "licencia": "Modelo Kokoro-82M y voces: Apache-2.0 (uso comercial permitido). Fonemas: espeak-ng incluido en piper-tts. El audio generado es propio.",
+    "pausa_frase_s": 0.38,
+    "pausa_bloque_s": 0.6,
+    "pronunciacion": {
+      "Wollmann": "Uólman",
+      "Gral.": "General",
+      "Av.": "avenida",
+      "Dpto.": "departamento",
+      "N.º": "número",
+      "EJESA": "Ejesa",
+      "SUSEPU": "Susepu",
+      "SAME": "Same",
+      "SMN": "ese eme ene",
+      "ledesmaparticipa.com.ar": "ledesmaparticipa punto com punto ar"
+    },
+    "voz": "ef_dora",
+    "variante": "es-419",
+    "velocidad": 0.97,
+    "alternativa_masculina": "em_alex"
+  },
+  "guion": {
+    "max_palabras": {
+      "destacada": 85,
+      "urgente": 70,
+      "resumen": 170
+    },
+    "apertura_resumen": "Estas son las noticias del día en Libertador y el departamento Ledesma.",
+    "credito_fuente": "Información de {fuente}.",
+    "credito_fuentes": "Con información de {fuentes}.",
+    "cierre": "Más noticias, en Ledesma Participa."
+  },
+  "duracion": {
+    "destacada": [
+      20,
+      40
+    ],
+    "urgente": [
+      15,
+      45
+    ],
+    "resumen": [
+      40,
+      75
+    ]
+  },
+  "video": {
+    "apertura_s": 1.8,
+    "voz_anticipo_s": 0.25,
+    "cierre_extra_s": 1.6,
+    "transicion_s": 0.35
+  },
+  "mezcla": {
+    "lufs": -14,
+    "cama_db": -7,
+    "cortina_db": -2,
+    "cama_entra_s": 1.1,
+    "cama_fundido_final_s": 2.2,
+    "duck_umbral": 0.06,
+    "duck_ratio": 3,
+    "margen_minimo_db": 10,
+    "margen_maximo_db": 24
+  },
+  "tratamiento": {
+    "palabras": {
+      "tragedia": [
+        "\\bmuert",
+        "\\bmurio",
+        "\\bmurieron",
+        "fallec",
+        "tragedia",
+        "sin vida",
+        "victima fatal",
+        "homicid",
+        "femicid"
+      ],
+      "emergencia": [
+        "alerta",
+        "evacu",
+        "incendi",
+        "inundac",
+        "temporal",
+        "corte",
+        "emergencia",
+        "desborde",
+        "tormenta"
+      ],
+      "policial": [
+        "polic",
+        "robo",
+        "detenid",
+        "operativo",
+        "allanam",
+        "delito",
+        "comisaria",
+        "choque",
+        "accidente",
+        "volc"
+      ],
+      "clima_servicios": [
+        "alerta",
+        "lluvia",
+        "tormenta",
+        "temperatur",
+        "clima",
+        "calor",
+        "viento",
+        "corte de luz",
+        "corte de agua",
+        "cortes de luz",
+        "energia",
+        "servicio",
+        "colectivo",
+        "agua potable"
+      ],
+      "festivo": [
+        "feria",
+        "fiesta",
+        "festival",
+        "carnaval",
+        "reyes",
+        "navidad",
+        "aniversario",
+        "celebr",
+        "espectacul",
+        "cultura",
+        "musica",
+        "danza",
+        "teatro",
+        "torneo",
+        "olimpiad",
+        "colonia de vacaciones",
+        "premio"
+      ],
+      "reclamo": [
+        "reclam",
+        "denunci",
+        "vecinos",
+        "queja",
+        "exigen",
+        "piden",
+        "criticas"
+      ]
+    },
+    "temas": {
+      "tragedia": {
+        "musica": [],
+        "cortina": "cortina_sobria",
+        "acento": "dorado",
+        "etiqueta": "INFORMACIÓN"
+      },
+      "resumen": {
+        "musica": [
+          "informativo_a",
+          "informativo_b"
+        ],
+        "cortina": "cortina_informativa",
+        "acento": "dorado"
+      },
+      "urgente": {
+        "musica": [
+          "tension_a",
+          "tension_b"
+        ],
+        "cortina": "cortina_urgente",
+        "acento": "rojo",
+        "nivel_db": -13
+      },
+      "policial": {
+        "musica": [
+          "policial_a",
+          "policial_b"
+        ],
+        "cortina": "cortina_sobria",
+        "acento": "dorado",
+        "nivel_db": -14
+      },
+      "clima_servicios": {
+        "musica": [
+          "suave_a",
+          "suave_b"
+        ],
+        "cortina": "cortina_informativa",
+        "acento": "verde",
+        "nivel_db": -12
+      },
+      "festivo": {
+        "musica": [
+          "festivo_a",
+          "festivo_b"
+        ],
+        "cortina": "cortina_festiva",
+        "acento": "dorado",
+        "nivel_db": -11
+      },
+      "reclamo": {
+        "musica": [
+          "neutral_a",
+          "neutral_b"
+        ],
+        "cortina": "cortina_informativa",
+        "acento": "dorado",
+        "nivel_db": -13
+      },
+      "general": {
+        "musica": [
+          "neutral_a",
+          "neutral_b"
+        ],
+        "cortina": "cortina_informativa",
+        "acento": "dorado",
+        "nivel_db": -12
+      }
+    }
+  }
+}

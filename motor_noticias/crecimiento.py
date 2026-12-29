@@ -346,9 +346,18 @@ def seguimiento_plan(db, hoy: date, facebook: dict, instagram: dict, contenidos:
         }
     from .reels_semanales import DIRECTORIO_DEFAULT, _leer_registro
 
+    def _leer_registro_modalidades() -> list:
+        # Registro de las modalidades urgente/12:30/19:30 (motor_noticias/reels.py, 28/12/2026).
+        try:
+            from .reels import DIRECTORIO_DEFAULT as _dir, _leer
+
+            return _leer(_dir / "modalidades.json")
+        except Exception:
+            return []
+
     desde_7d = (hoy - timedelta(days=7)).isoformat()
     reels = sum(1 for c in contenidos if c.get("visual_format") == "REEL") + sum(
-        1 for r in _leer_registro(DIRECTORIO_DEFAULT)
+        1 for r in _leer_registro(DIRECTORIO_DEFAULT) + _leer_registro_modalidades()
         if desde_7d <= r["fecha"] < hoy.isoformat() and r.get("facebook", {}).get("estado") == "publicado"
     )
     return {

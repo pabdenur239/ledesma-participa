@@ -1,0 +1,25 @@
+{
+  "_descripcion": "Reels (orden del 28/12/2026). urgente: cualquier horario; destacada: evaluación 12:30; resumen: 19:30. Apagar: habilitado=false. SUSPENDIDO el 29/12/2026 por orden del propietario: no reactivar hasta que apruebe el nuevo formato con locución, música y subtítulos.",
+  "habilitado": false,
+  "destino": {
+    "page_id": "1174992842373499",
+    "ig_user_id": "17841439084797086"
+  },
+  "urgente": {
+    "habilitado": true,
+    "antiguedad_maxima_horas": 4,
+    "maximo_por_dia": 3,
+    "separacion_minutos": 30
+  },
+  "destacada": {
+    "habilitado": true,
+    "desde": "12:30",
+    "hasta": "13:30"
+  },
+  "resumen": {
+    "habilitado": true,
+    "desde": "19:30",
+    "hasta": "21:30",
+    "maximo_noticias": 5
+  }
+}

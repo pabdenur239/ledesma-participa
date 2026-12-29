@@ -235,7 +235,7 @@ def test_reel_del_dia_publica_una_local_y_respeta_el_cupo(db, tmp_path):
     placa = tmp_path / "placa.png"
     placa.write_bytes(b"png")
     cliente = _ClienteFalso()
-    config = {**json.loads(Path("config/reels.json").read_text(encoding="utf-8"))}
+    config = {**json.loads(Path("config/reels.json").read_text(encoding="utf-8")), "habilitado": True}
     from motor_noticias import reels_semanales as rs
 
     with patch("motor_noticias.meta.preparacion.preparar_publicacion_story", return_value=str(placa)), \

@@ -1,0 +1,70 @@
+{
+ "variante": "int8_085_sdpa",
+ "tipo": "destacada",
+ "cpu": "Model name:                              AMD EPYC 9V74 80-Core Processor",
+ "nucleos": 4,
+ "python": "3.12.16",
+ "total_s": 292.1,
+ "tiempos": {
+  "locucion_s": 231.9,
+  "mezcla_s": 1.4,
+  "video_s": 57.2,
+  "carga_s": 13.3,
+  "voz_s": 198.9,
+  "alineacion_s": 12.3,
+  "intentos": 6,
+  "frases": 5,
+  "total_s": 291.9
+ },
+ "perfil": {
+  "t3_s": 42.4,
+  "s3gen_s": 156.2,
+  "marca_s": 0.3
+ },
+ "problemas": [],
+ "duracion_reel_s": 26.45,
+ "utmos_medio": 3.591,
+ "wer_medio": 0.101,
+ "frases": [
+  {
+   "texto": "La Feria de Juguetes por el Día de Reyes será el martes cinco y el miércoles seis de enero.",
+   "duracion_s": 6.92,
+   "utmos": 3.91,
+   "wer": 0.105,
+   "transcripcion": "La Feria de Juguetes por el Día de Reyes será el martes 5 y el miércoles 6 de enero."
+  },
+  {
+   "texto": "Va a ser en la avenida Uólman, en Libertador General San Martín.",
+   "duracion_s": 5.08,
+   "utmos": 3.202,
+   "wer": 0.083,
+   "transcripcion": "Va a ser en la avenida Wallman en Libertador General San Martín."
+  },
+  {
+   "texto": "La Municipalidad dispuso cerca de ciento cincuenta puestos, una cantidad similar a la de la edición anterior.",
+   "duracion_s": 7.64,
+   "utmos": 3.773,
+   "wer": 0.118,
+   "transcripcion": "La municipalidad dispuso cerca de 150 puestos, una cantidad similar a la de la edición anterior."
+  },
+  {
+   "texto": "Información de Canal seis Libertador.",
+   "duracion_s": 4.04,
+   "utmos": 3.41,
+   "wer": 0.2,
+   "transcripcion": "Información de canal 6 Libertador."
+  },
+  {
+   "texto": "Seguí informado con Ledesma Participa.",
+   "duracion_s": 4.04,
+   "utmos": 3.662,
+   "wer": 0.0,
+   "transcripcion": "Seguí informado con Ledesma Participa."
+  }
+ ],
+ "mezcla": {
+  "voz_db": -17.8,
+  "musica_bajo_voz_db": -37.1,
+  "margen_voz_sobre_musica_db": 19.4
+ }
+}

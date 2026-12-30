@@ -13,7 +13,8 @@ import 'radios_screen.dart';
 import 'videos_screen.dart';
 
 /// Accesos de Inicio (Etapa 1). Territorio y categoría son listados
-/// distintos; Videos, Guía Comercial y Multimedia tienen pantalla propia.
+/// distintos; la Guía Comercial tiene pantalla propia. Videos aparece como
+/// sección de la portada solo cuando hay videos cargados.
 /// Radios en vivo: Etapa 2.
 const accesosInicio = <(String, String)>[
   ('ultimas', 'Últimas'),
@@ -24,10 +25,8 @@ const accesosInicio = <(String, String)>[
   ('salud', 'Salud'),
   ('deportes', 'Deportes'),
   ('servicios', 'Servicios'),
-  ('videos', 'Videos'),
   ('radios', 'Radios en vivo'),
   ('guia', 'Guía Comercial'),
-  ('multimedia', 'Multimedia'),
 ];
 
 void abrirAcceso(BuildContext context, String slug, String etiqueta) {
@@ -37,8 +36,6 @@ void abrirAcceso(BuildContext context, String slug, String etiqueta) {
       pantalla = const VideosScreen();
     case 'guia':
       pantalla = const GuiaScreen();
-    case 'multimedia':
-      pantalla = const MultimediaScreen();
     case 'radios':
       pantalla = const RadiosScreen();
     default:
@@ -331,7 +328,7 @@ class _BloqueClimaDolar extends StatelessWidget {
                   Text(_capitalizar(datos.descripcion ?? ''), style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(
                     'Mín ${datos.temperaturaMinima?.round() ?? '-'}° · Máx ${datos.temperaturaMaxima?.round() ?? '-'}°'
-                    ' · Lluvia ${datos.probabilidadLluvia?.round() ?? '-'}%',
+                    ' · Prob. de lluvia ${datos.probabilidadLluvia?.round() ?? '-'}%',
                     style: const TextStyle(fontSize: 12.5, color: MarcaColores.textoSuave),
                   ),
                 ]),

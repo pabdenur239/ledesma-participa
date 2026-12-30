@@ -18,6 +18,18 @@ class BusquedaScreen extends StatefulWidget {
   State<BusquedaScreen> createState() => _BusquedaScreenState();
 }
 
+/// El índice se genera para la web, con los textos escapados para HTML:
+/// acá se muestran como texto plano.
+String textoPlano(String s) => s.replaceAllMapped(
+      RegExp(r'&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);'),
+      (m) {
+        final e = m.group(1)!;
+        if (e.startsWith('#x')) return String.fromCharCode(int.parse(e.substring(2), radix: 16));
+        if (e.startsWith('#')) return String.fromCharCode(int.parse(e.substring(1)));
+        return const {'amp': '&', 'lt': '<', 'gt': '>', 'quot': '"', 'apos': "'"}[e]!;
+      },
+    );
+
 class _ItemIndice {
   final String titulo;
   final String resumen;
@@ -41,10 +53,10 @@ class _ItemIndice {
     final url = (json['url'] as String?) ?? '';
     final coincidencia = RegExp(r'noticias/(\d+)-').firstMatch(url);
     return _ItemIndice(
-      titulo: (json['titulo'] as String?) ?? '',
-      resumen: (json['resumen'] as String?) ?? '',
-      seccion: (json['seccion'] as String?) ?? '',
-      fecha: (json['fecha'] as String?) ?? '',
+      titulo: textoPlano((json['titulo'] as String?) ?? ''),
+      resumen: textoPlano((json['resumen'] as String?) ?? ''),
+      seccion: textoPlano((json['seccion'] as String?) ?? ''),
+      fecha: textoPlano((json['fecha'] as String?) ?? ''),
       imagen: json['imagen'] as String?,
       buscable: (json['buscable'] as String?) ?? '',
       id: coincidencia != null ? int.tryParse(coincidencia.group(1)!) : null,
@@ -72,7 +84,7 @@ class _BusquedaScreenState extends State<BusquedaScreen> {
     final respuesta = await http
         .get(Uri.parse('https://ledesmaparticipa.com.ar/assets/search-index.json'))
         .timeout(const Duration(seconds: 12));
-    final datos = jsonDecode(respuesta.body) as List;
+    final datos = jsonDecode(utf8.decode(respuesta.bodyBytes)) as List;
     _indice = datos.map((e) => _ItemIndice.fromJson(e as Map<String, dynamic>)).toList();
   }
 
@@ -82,7 +94,16 @@ class _BusquedaScreenState extends State<BusquedaScreen> {
       setState(() => _resultados = []);
       return;
     }
-    await _cargarIndice();
+    try {
+      await _cargarIndice();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo buscar. Revisá la conexión e intentá de nuevo.')),
+        );
+      }
+      return;
+    }
     final filtrados = _indice!.where((i) => i.buscable.contains(normalizada)).take(40).toList();
     if (mounted) setState(() => _resultados = filtrados);
   }

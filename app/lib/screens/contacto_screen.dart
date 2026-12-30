@@ -12,6 +12,7 @@ class ContactoScreen extends StatelessWidget {
   static const _email = 'ledesmaparticipa@gmail.com';
   static const _sitio = 'https://ledesmaparticipa.com.ar/';
   static const _contactoWeb = 'https://ledesmaparticipa.com.ar/contacto/';
+  static const _privacidad = 'https://ledesmaparticipa.com.ar/privacidad/';
 
   Future<void> _abrir(String url) async {
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
@@ -50,6 +51,12 @@ class ContactoScreen extends StatelessWidget {
             etiqueta: 'Contacto web',
             valor: _contactoWeb,
             onTap: () => _abrir(_contactoWeb),
+          ),
+          _Fila(
+            icono: Icons.privacy_tip_outlined,
+            etiqueta: 'Privacidad',
+            valor: 'Política de privacidad',
+            onTap: () => _abrir(_privacidad),
           ),
         ],
       ),

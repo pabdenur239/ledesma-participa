@@ -6,7 +6,6 @@ import '../models/noticia.dart';
 import '../services/api_service.dart';
 import '../theme.dart';
 import 'categoria_screen.dart';
-import 'radios_screen.dart';
 import '../services/telemetria.dart';
 
 /// Abre la página del video en ledesmaparticipa.com.ar, que embebe el
@@ -105,50 +104,6 @@ class TarjetaVideo extends StatelessWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// Multimedia: punto de entrada para los formatos audiovisuales. Hoy solo
-/// Videos (YouTube embebido); entrevistas, podcast y radios en vivo se
-/// sumarán acá en etapas siguientes (radios = Etapa 2).
-class MultimediaScreen extends StatelessWidget {
-  const MultimediaScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Multimedia')),
-      body: ListView(
-        children: [
-          ListTile(
-            leading: const Icon(Icons.smart_display_outlined, color: MarcaColores.marcaOro),
-            title: const Text('Videos'),
-            subtitle: const Text('Videos de YouTube con su reproductor oficial'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VideosScreen())),
-          ),
-          ListTile(
-            leading: const Icon(Icons.radio, color: MarcaColores.marcaOro),
-            title: const Text('Radios en vivo'),
-            subtitle: const Text('Libertador, Departamento Ledesma, Jujuy y Argentina'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RadiosScreen())),
-          ),
-          const ListTile(
-            enabled: false,
-            leading: Icon(Icons.mic_none),
-            title: Text('Entrevistas'),
-            subtitle: Text('Próximamente'),
-          ),
-          const ListTile(
-            enabled: false,
-            leading: Icon(Icons.podcasts),
-            title: Text('Podcast'),
-            subtitle: Text('Próximamente'),
-          ),
-        ],
       ),
     );
   }

@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variante: [antes, nuevo, nuevo_int8]
+        variante: [antes, nuevo_085, nuevo_int8_085]
         tipo: [destacada, resumen]
     steps:
       - uses: actions/checkout@v4

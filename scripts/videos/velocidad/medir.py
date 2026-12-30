@@ -60,7 +60,9 @@ def main():
     else:
         cfg["voz"]["hilos"] = int(os.environ.get("HILOS", "4"))
         cfg["video"]["procesos_render"] = int(os.environ.get("PROCESOS", "3"))
-        cfg["voz"]["cuantizar_t3"] = variante == "nuevo_int8"
+        cfg["voz"]["cuantizar_t3"] = "int8" in variante
+        if "085" in variante:
+            cfg["voz"]["aciertos_minimos"] = 0.85
     frases = []
     original = rn.VozChatterbox.sintetizar
 

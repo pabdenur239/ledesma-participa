@@ -25,15 +25,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Instalar dependencias (CPU)
+      - name: Bajar candidatas de música con licencia CC BY (Kevin MacLeod)
         run: |
-          python -m pip install -q --upgrade pip
-          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
-          pip install -q chatterbox-tts==0.1.7 faster-whisper soundfile librosa
-      - name: Evaluar voces
-        run: |
-          cp scripts/videos/voces/base/kokoro_prueba.wav scripts/videos/voces/base/piper_prueba.wav /tmp/
-          python scripts/videos/voces/evaluar_voces.py --salida scripts/videos/voces/salida --guion scripts/videos/voces/guion_demo.json
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          python scripts/videos/voces/bajar_musica.py scripts/videos/voces/salida/musica
       - name: Guardar resultados en la rama de prueba
         if: always()
         run: |

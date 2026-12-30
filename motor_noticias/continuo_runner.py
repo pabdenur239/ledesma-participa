@@ -235,15 +235,9 @@ def _publicar_pendientes_meta(db: Database, fecha: str) -> None:
     except Exception:  # nunca debe interrumpir el ciclo continuo
         logger.exception("Error publicando la institucional desde el Motor Continuo")
 
-    # Reel del día (plan editorial 28/12/2026, hasta 7 por semana).
-    try:
-        from .reels_semanales import publicar_reel_del_dia
-
-        estado_reel = publicar_reel_del_dia(db, cliente=cliente_fb)
-        if estado_reel not in ("temprano", "deshabilitado", "cupo_semanal"):
-            logger.info("Reel del día: %s", estado_reel)
-    except Exception:  # nunca debe interrumpir el ciclo continuo
-        logger.exception("Error con el Reel del día desde el Motor Continuo")
+    # Reels: los publica solo el temporizador ledesma-reels (publicar_reels.py) con el
+    # formato aprobado el 30/12/2026. El Reel del día sin audio (reels_semanales) se
+    # desactivó en forma definitiva para no duplicar Reels.
 
 
 def _publicar_institucional_si_corresponde(db: Database, fecha: str, cliente_fb, cliente_ig) -> None:

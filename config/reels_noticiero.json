@@ -1,5 +1,11 @@
 {
-  "_descripcion": "Reels con formato de noticiero (orden del 29/12/2026): locución en español argentino, música según la noticia, subtítulos sincronizados, titular y datos clave animados, apertura y cierre de marca. Solo genera el video; la publicación la decide config/reels_modalidades.json (suspendida hasta la aprobación del propietario).",
+  "_descripcion": "Reels con formato de noticiero aprobado por el propietario el 30/12/2026: locución en español argentino (Chatterbox, MIT), cortina institucional única (CC BY 4.0), subtítulos sincronizados, fotos y videos reales con permiso o gráficos informativos. Lo usa el ciclo de motor_noticias/reels.py; la publicación la decide config/reels_modalidades.json.",
+  "entorno": {
+    "_descripcion": "La voz corre en un entorno aparte (.venv-voz, ver requirements-voz.txt) con prioridad baja: NEXORA tiene prioridad en el servidor.",
+    "python": ".venv-voz/bin/python",
+    "nice": 19,
+    "limite_s": 1500
+  },
   "voz": {
     "motor": "chatterbox",
     "nombre": "Chatterbox Multilingual (Resemble AI, MIT), voz femenina argentina; local y gratuita",

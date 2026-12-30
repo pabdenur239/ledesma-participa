@@ -1,70 +1,74 @@
 {
  "variante": "int8_085",
  "tipo": "destacada",
- "cpu": "Model name:                              AMD EPYC 9V74 80-Core Processor",
+ "cpu": "Model name:                              AMD EPYC 7763 64-Core Processor",
  "nucleos": 4,
  "python": "3.12.16",
- "total_s": 269.9,
+ "total_s": 353.9,
  "tiempos": {
-  "locucion_s": 212.2,
-  "mezcla_s": 1.4,
-  "video_s": 54.9,
-  "carga_s": 13.5,
-  "voz_s": 182.2,
-  "alineacion_s": 12.0,
+  "locucion_s": 281.2,
+  "mezcla_s": 1.6,
+  "video_s": 69.1,
+  "carga_s": 32.1,
+  "voz_s": 225.4,
+  "alineacion_s": 17.7,
   "intentos": 6,
   "frases": 5,
-  "total_s": 269.7
+  "total_s": 353.6
  },
  "perfil": {
-  "t3_s": 36.8,
-  "s3gen_s": 145.2,
-  "marca_s": 0.2
+  "t3_s": 49.8,
+  "s3gen_s": 175.4,
+  "marca_s": 0.2,
+  "flujo_s": 166.7,
+  "vocoder_s": 8.7,
+  "codificador_s": 3.8,
+  "cfm_s": 162.9
  },
  "problemas": [],
- "duracion_reel_s": 25.05,
- "utmos_medio": 3.768,
- "wer_medio": 0.122,
+ "duracion_reel_s": 24.58,
+ "utmos_medio": 3.782,
+ "wer_medio": 0.112,
  "frases": [
   {
    "texto": "La Feria de Juguetes por el Día de Reyes será el martes cinco y el miércoles seis de enero.",
-   "duracion_s": 5.76,
-   "utmos": 3.75,
-   "wer": 0.211,
-   "transcripcion": "La feria de Yuguetz por el día de leyes será el martes 5 y el miércoles 6 de enero."
+   "duracion_s": 4.8,
+   "utmos": 3.489,
+   "wer": 0.158,
+   "transcripcion": "La feria de juguet por el día de reyes será el martes 5 y el miércoles 6 de enero."
   },
   {
    "texto": "Va a ser en la avenida Uólman, en Libertador General San Martín.",
-   "duracion_s": 4.76,
-   "utmos": 3.82,
+   "duracion_s": 4.68,
+   "utmos": 4.135,
    "wer": 0.083,
    "transcripcion": "Va a ser en la Avenida Wallman, en Libertador General San Martín."
   },
   {
    "texto": "La Municipalidad dispuso cerca de ciento cincuenta puestos, una cantidad similar a la de la edición anterior.",
-   "duracion_s": 6.88,
-   "utmos": 3.754,
+   "duracion_s": 7.36,
+   "utmos": 4.173,
    "wer": 0.118,
    "transcripcion": "La municipalidad dispuso cerca de 150 puestos, una cantidad similar a la de la edición anterior."
   },
   {
    "texto": "Información de Canal seis Libertador.",
-   "duracion_s": 3.68,
-   "utmos": 3.748,
+   "duracion_s": 4.24,
+   "utmos": 3.329,
    "wer": 0.2,
-   "transcripcion": "información de canal 6 Libertador."
+   "transcripcion": "Información de canal 6 Libertador"
   },
   {
    "texto": "Seguí informado con Ledesma Participa.",
-   "duracion_s": 4.28,
-   "utmos": 3.767,
+   "duracion_s": 3.8,
+   "utmos": 3.783,
    "wer": 0.0,
-   "transcripcion": "Seguí informado con Ledesma, participa."
+   "transcripcion": "Seguí informado con Ledesma Participa."
   }
  ],
  "mezcla": {
-  "voz_db": -17.6,
-  "musica_bajo_voz_db": -36.7,
-  "margen_voz_sobre_musica_db": 19.1
+  "voz_db": -17.7,
+  "musica_bajo_voz_db": -36.9,
+  "margen_voz_sobre_musica_db": 19.3
  }
 }

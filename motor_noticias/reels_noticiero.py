@@ -688,7 +688,8 @@ class VozChatterbox:
         if v.get("cuantizar_t3"):
             # pesos de las capas lineales del modelo de texto a voz en 8 bits: la referencia
             # y el condicionamiento de la voz no cambian
-            torch.ao.quantization.quantize_dynamic(self.modelo.t3, {torch.nn.Linear}, dtype=torch.qint8, inplace=True)
+            torch.ao.quantization.quantize_dynamic(self.modelo.t3.tfmr, {torch.nn.Linear}, dtype=torch.qint8,
+                                                   inplace=True)
         ref = Path(v["referencia"])
         self.referencia = ref if ref.is_absolute() else RAIZ / ref
         if not self.referencia.exists():

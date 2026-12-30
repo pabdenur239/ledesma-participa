@@ -50,6 +50,7 @@ def main():
         spec = importlib.util.spec_from_file_location("motor_noticias.reels_noticiero_antes",
                                                       RAIZ / "motor_noticias" / "reels_noticiero_antes.py")
         rn = importlib.util.module_from_spec(spec)
+        sys.modules[spec.name] = rn
         spec.loader.exec_module(rn)
     else:
         from motor_noticias import reels_noticiero as rn

@@ -69,7 +69,8 @@ def main():
     frases = []
     original = rn.VozChatterbox.sintetizar
 
-    perfil = {"t3_s": 0.0, "s3gen_s": 0.0, "marca_s": 0.0}
+    perfil = {"t3_s": 0.0, "s3gen_s": 0.0, "marca_s": 0.0, "flujo_s": 0.0, "vocoder_s": 0.0,
+              "codificador_s": 0.0, "cfm_s": 0.0}
 
     def cronometrar(obj, nombre, clave):
         f = getattr(obj, nombre)
@@ -87,6 +88,10 @@ def main():
             cronometrar(self.modelo.t3, "inference", "t3_s")
             cronometrar(self.modelo.s3gen, "inference", "s3gen_s")
             cronometrar(self.modelo.watermarker, "apply_watermark", "marca_s")
+            cronometrar(self.modelo.s3gen, "flow_inference", "flujo_s")
+            cronometrar(self.modelo.s3gen, "hift_inference", "vocoder_s")
+            cronometrar(self.modelo.s3gen.flow.encoder, "forward", "codificador_s")
+            cronometrar(self.modelo.s3gen.flow.decoder, "forward", "cfm_s")
             self._cronometrado = True
 
     if hasattr(rn.VozChatterbox, "preparar"):

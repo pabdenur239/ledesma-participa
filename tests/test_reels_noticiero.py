@@ -53,17 +53,20 @@ def test_musica_segun_el_tipo_de_noticia():
     assert urg["tema"] == "urgente" and urg["color"] == rn.ROJO
     pol = rn.tratamiento([_h(titulo="Operativo policial en Calilegua", oraciones=["Intervino la policía."])], "destacada", CFG)
     assert pol["tema"] == "policial"
+    acc = rn.tratamiento([_h(titulo="Volcó un auto en la ruta 34", oraciones=["El conductor resultó herido."])],
+                         "destacada", CFG)
+    assert acc["tema"] == "tragedia" and acc["pista"] is None
 
 
-def test_variantes_musicales_y_archivos_existentes():
-    pistas = set()
-    for tema in CFG["tratamiento"]["temas"].values():
-        for nombre in tema["musica"] + [tema["cortina"]]:
-            assert (rn.DIR_ASSETS / "musica" / f"{nombre}.mp3").exists(), nombre
-        if tema["musica"]:
-            assert len(tema["musica"]) >= 2  # nunca la misma música en todas las publicaciones
-        pistas.update(tema["musica"])
-    assert len(pistas) >= 10
+def test_identidad_sonora_unica_y_adaptada():
+    temas = CFG["tratamiento"]["temas"]
+    pistas = {p for t in temas.values() for p in t["musica"]}
+    assert pistas == {"km_movement_proposition"}  # una sola cortina institucional, estable
+    assert (rn.DIR_ASSETS / "musica" / "km_movement_proposition.mp3").exists()
+    assert "Kevin MacLeod" in rn.credito_musica("km_movement_proposition")
+    assert temas["tragedia"]["musica"] == []
+    assert temas["urgente"]["nivel_db"] < temas["general"]["nivel_db"]
+    assert temas["policial"]["nivel_db"] < temas["urgente"]["nivel_db"]
 
 
 def test_datos_clave_salen_del_texto():

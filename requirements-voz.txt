@@ -1,0 +1,12 @@
+# Entorno aparte para la voz de los Reels (.venv-voz), NO el entorno principal.
+# Formato aprobado por el propietario el 30/12/2026. Todo libre y gratuito:
+# Chatterbox Multilingual (MIT), faster-whisper (MIT), torch CPU (BSD).
+# Instalar con prioridad baja (NEXORA tiene prioridad en el servidor):
+#   nice -n 19 ionice -c3 .venv-voz/bin/pip install torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+#   nice -n 19 ionice -c3 .venv-voz/bin/pip install -r requirements-voz.txt
+chatterbox-tts==0.1.7
+faster-whisper
+soundfile
+librosa
+numpy
+pillow

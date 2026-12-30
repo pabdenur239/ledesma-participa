@@ -30,7 +30,6 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-import random
 import re
 import subprocess
 import tempfile
@@ -652,6 +651,7 @@ def alinear_palabras(habladas: List[str], reconocidas: List[tuple], duracion: fl
 
 class _Alineador:
     _modelo = None
+    hilos = 2
 
     @classmethod
     def palabras(cls, x: np.ndarray, sr: int, modelo: str = "small") -> List[tuple]:
@@ -659,7 +659,7 @@ class _Alineador:
         import librosa
 
         if cls._modelo is None:
-            cls._modelo = WhisperModel(modelo, device="cpu", compute_type="int8", cpu_threads=2)
+            cls._modelo = WhisperModel(modelo, device="cpu", compute_type="int8", cpu_threads=cls.hilos)
         y = librosa.resample(x.astype(np.float32), orig_sr=sr, target_sr=16000)
         segs, _ = cls._modelo.transcribe(y, language="es", beam_size=5, word_timestamps=True)
         return [(w.word.strip(), w.start, w.end) for s in segs for w in (s.words or [])]
@@ -672,12 +672,23 @@ class VozChatterbox:
     obtienen alineando con Whisper (local)."""
 
     def __init__(self, cfg: dict):
+        import os
+        import time
+
+        os.environ.setdefault("TQDM_DISABLE", "1")
         import torch
         from chatterbox.mtl_tts import ChatterboxMultilingualTTS
 
         v = cfg["voz"]
-        torch.set_num_threads(int(v.get("hilos", 2)))  # NEXORA tiene prioridad en el servidor
+        hilos = int(v.get("hilos", 2))
+        torch.set_num_threads(hilos)  # el proceso corre con nice 19: NEXORA conserva la prioridad
+        _Alineador.hilos = hilos
+        t0 = time.time()
         self.modelo = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
+        if v.get("cuantizar_t3"):
+            # pesos de las capas lineales del modelo de texto a voz en 8 bits: la referencia
+            # y el condicionamiento de la voz no cambian
+            torch.ao.quantization.quantize_dynamic(self.modelo.t3, {torch.nn.Linear}, dtype=torch.qint8, inplace=True)
         ref = Path(v["referencia"])
         self.referencia = ref if ref.is_absolute() else RAIZ / ref
         if not self.referencia.exists():
@@ -685,25 +696,47 @@ class VozChatterbox:
         self.cfg = v
         self.sr = self.modelo.sr
         self.expresividad = v.get("expresividad", 0.55)
+        # la voz de referencia se analiza una sola vez (antes se repetía en cada frase)
+        self.modelo.prepare_conditionals(str(self.referencia), exaggeration=self.expresividad)
         self.nombre = v["nombre"]
+        self.tiempos = {"carga_s": round(time.time() - t0, 1), "voz_s": 0.0, "alineacion_s": 0.0, "intentos": 0,
+                        "frases": 0}
+
+    def _limpiar_ganchos(self):
+        """Chatterbox registra un gancho nuevo en las capas de atención en cada frase y
+        nunca lo quita: se acumulan y frenan cada paso. Se quitan después de cada frase."""
+        for capa in getattr(self.modelo.t3.tfmr, "layers", []):
+            capa.self_attn._forward_hooks.clear()
 
     def sintetizar(self, texto: str, velocidad: float):
+        import time
+
         import torch
 
         mejor = None
+        minimo = float(self.cfg.get("aciertos_minimos", 0.95))
+        self.tiempos["frases"] += 1
         for intento in range(int(self.cfg.get("intentos", 2))):
             torch.manual_seed(1000 + intento)
-            wav = self.modelo.generate(texto, language_id="es", audio_prompt_path=str(self.referencia),
-                                       exaggeration=self.expresividad, cfg_weight=self.cfg.get("cfg", 0.5),
-                                       temperature=self.cfg.get("temperatura", 0.7))
+            t0 = time.time()
+            try:
+                wav = self.modelo.generate(texto, language_id="es", exaggeration=self.expresividad,
+                                           cfg_weight=self.cfg.get("cfg", 0.5),
+                                           temperature=self.cfg.get("temperatura", 0.7))
+            finally:
+                self._limpiar_ganchos()
+            t1 = time.time()
             x = wav.squeeze(0).numpy().astype(np.float32)
             rec = _Alineador.palabras(x, self.sr)
+            self.tiempos["voz_s"] += t1 - t0
+            self.tiempos["alineacion_s"] += time.time() - t1
+            self.tiempos["intentos"] += 1
             palabras = texto.split()
             tokens_rec = {_norm_token(w) for w, _, _ in rec}
             aciertos = sum(1 for w in palabras if _norm_token(w) in tokens_rec) / max(1, len(palabras))
             if mejor is None or aciertos > mejor[0]:
                 mejor = (aciertos, x, rec)
-            if aciertos >= 0.95:
+            if aciertos >= minimo:
                 break
         _, x, rec = mejor
         return x, alinear_palabras(texto.split(), rec, len(x) / self.sr)
@@ -1115,13 +1148,7 @@ class Fondo:
         self.lector = LectorVideo(video) if video else None
         self.inicio = inicio
         if self.lector:
-            capa = Image.new("RGBA", (ANCHO, ALTO), (0, 0, 0, 0))
-            d = ImageDraw.Draw(capa)
-            for i in range(360):
-                d.line((0, i, ANCHO, i), fill=(0, 0, 0, int(170 * (1 - i / 360))))
-            for i in range(900):
-                d.line((0, ALTO - 900 + i, ANCHO, ALTO - 900 + i), fill=(8, 8, 8, int(235 * (i / 900) ** 0.8)))
-            self.degrade = capa
+            self.degrade = self._degrade()
         if foto and Path(foto).exists():
             im = Image.open(foto).convert("RGB")
             # cubrir 1080x1920 con margen para el movimiento
@@ -1141,12 +1168,30 @@ class Fondo:
         diag = ((np.arange(ANCHO)[None, :] + np.arange(ALTO)[:, None]) // 22) % 2
         base += diag[..., None].astype(np.float32) * 3.0
         self.base = base
-        self._xx, self._yy = np.meshgrid(np.arange(ANCHO, dtype=np.float32), np.arange(ALTO, dtype=np.float32))
+        # Campos de luz precalculados (mismo resultado, mucho menos cálculo por cuadro):
+        # el haz depende solo de x + 0,55·y (tabla 1D) y el brillo es separable en x e y.
+        xs = np.arange(ANCHO, dtype=np.float32)
+        ys = np.arange(ALTO, dtype=np.float32)
+        self._xs, self._ys = xs, ys
+        self._diag = np.rint(xs[None, :] + ys[:, None] * 0.55).astype(np.int32)
+        self._diag_max = int(self._diag.max()) + 1
+        if self.foto is not None and self.lector is None:
+            self.degrade = self._degrade()
         n = 26 if tema == "festivo" else 16
         self.part = [{"x": self.rng.uniform(0, ANCHO), "y": self.rng.uniform(-ALTO, ALTO),
                       "v": self.rng.uniform(40, 110), "tam": self.rng.uniform(7, 16),
                       "giro": self.rng.uniform(0, 6.28), "col": [self.acento, BLANCO, GRIS][int(self.rng.integers(0, 3))],
                       "fase": self.rng.uniform(0, 6.28)} for _ in range(n)]
+
+    @staticmethod
+    def _degrade() -> Image.Image:
+        capa = Image.new("RGBA", (ANCHO, ALTO), (0, 0, 0, 0))
+        d = ImageDraw.Draw(capa)
+        for i in range(360):
+            d.line((0, i, ANCHO, i), fill=(0, 0, 0, int(170 * (1 - i / 360))))
+        for i in range(900):
+            d.line((0, ALTO - 900 + i, ANCHO, ALTO - 900 + i), fill=(8, 8, 8, int(235 * (i / 900) ** 0.8)))
+        return capa
 
     @property
     def con_medios(self) -> bool:
@@ -1164,25 +1209,23 @@ class Fondo:
             x = int((fw - w) * (0.35 + 0.3 * progreso))
             y = int((fh - h) * 0.45)
             im = self.foto.crop((x, y, x + w, y + h)).resize((ANCHO, ALTO), Image.BILINEAR)
-            # degradés para leer el texto
-            capa = Image.new("RGBA", (ANCHO, ALTO), (0, 0, 0, 0))
-            d = ImageDraw.Draw(capa)
-            for i in range(360):
-                d.line((0, i, ANCHO, i), fill=(0, 0, 0, int(170 * (1 - i / 360))))
-            for i in range(900):
-                d.line((0, ALTO - 900 + i, ANCHO, ALTO - 900 + i), fill=(8, 8, 8, int(235 * (i / 900) ** 0.8)))
-            im = Image.alpha_composite(im.convert("RGBA"), capa).convert("RGB")
-            return im
+            # degradés para leer el texto (precalculados una sola vez)
+            return Image.alpha_composite(im.convert("RGBA"), self.degrade).convert("RGB")
         # fondo gráfico: haz de luz diagonal que se desplaza + partículas
-        arr = self.base.copy()
+        acento = np.array(self.acento, dtype=np.float32)
         pos = (t * 90) % (ANCHO + ALTO) - ALTO * 0.3
-        banda = np.exp(-(((self._xx + self._yy * 0.55) - pos * 1.4) / 300.0) ** 2)
-        arr += banda[..., None] * np.array(self.acento, dtype=np.float32) * 0.16
-        # brillo cálido que respira detrás del titular
+        tabla = np.exp(-((np.arange(self._diag_max, dtype=np.float32) - pos * 1.4) / 300.0) ** 2)
+        banda = tabla[self._diag]
+        # brillo cálido que respira detrás del titular (gaussiana separable: producto de x por y)
         cx, cy = ANCHO * (0.30 + 0.08 * math.sin(t * 0.35)), ALTO * (0.30 + 0.03 * math.cos(t * 0.27))
-        brillo = np.exp(-(((self._xx - cx) / 520.0) ** 2 + ((self._yy - cy) / 640.0) ** 2))
-        arr += brillo[..., None] * np.array(self.acento, dtype=np.float32) * (0.20 + 0.04 * math.sin(t * 1.1))
-        im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+        gx = np.exp(-((self._xs - cx) / 520.0) ** 2)
+        gy = np.exp(-((self._ys - cy) / 640.0) ** 2)
+        k_brillo = np.float32(0.20 + 0.04 * math.sin(t * 1.1))
+        luz = banda * np.float32(0.16)
+        luz += np.outer(gy, gx) * k_brillo
+        arr = self.base + luz[..., None] * acento
+        np.clip(arr, 0, 255, out=arr)
+        im = Image.fromarray(arr.astype(np.uint8))
         d = ImageDraw.Draw(im, "RGBA")
         for p in self.part:
             y = (p["y"] + p["v"] * t) % (ALTO + 40) - 20
@@ -1508,6 +1551,42 @@ def _escenas(loc: Locucion, bloques: List[dict], inicio_voz: float, cfg: dict, n
     return escenas
 
 
+_GRAFICA_HIJO = None
+_TANDA = 12  # cuadros por pedido a cada proceso
+
+
+def _render_tanda(desde: int, hasta: int) -> bytes:
+    g = _GRAFICA_HIJO
+    return b"".join(g.cuadro(k / FPS).tobytes() for k in range(desde, hasta))
+
+
+def _cuadros(grafica: Grafica, n: int, procesos: int):
+    """Cuadros en orden. Con varios procesos, cada uno dibuja tandas consecutivas
+    (mismo resultado cuadro por cuadro, en una fracción del tiempo)."""
+    import multiprocessing as mp
+
+    if procesos <= 1 or n < _TANDA * 4 or "fork" not in mp.get_all_start_methods():
+        for k in range(n):
+            yield grafica.cuadro(k / FPS).tobytes()
+        return
+    global _GRAFICA_HIJO
+    _GRAFICA_HIJO = grafica
+    tandas = [(a, min(n, a + _TANDA)) for a in range(0, n, _TANDA)]
+    from collections import deque
+
+    try:
+        with mp.get_context("fork").Pool(procesos) as pool:
+            pendientes = deque()
+            for rango in tandas:  # como máximo 2 tandas por proceso en memoria
+                pendientes.append(pool.apply_async(_render_tanda, rango))
+                if len(pendientes) >= procesos * 2:
+                    yield pendientes.popleft().get(timeout=600)
+            while pendientes:
+                yield pendientes.popleft().get(timeout=600)
+    finally:
+        _GRAFICA_HIJO = None
+
+
 def render_video(grafica: Grafica, duracion: float, audio: Path, salida: Path) -> None:
     n = int(math.ceil(duracion * FPS))
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{ANCHO}x{ALTO}",
@@ -1516,10 +1595,11 @@ def render_video(grafica: Grafica, duracion: float, audio: Path, salida: Path) -
            "-r", str(FPS), "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "192k", "-ar", str(SR),
            "-shortest", "-movflags", "+faststart", str(salida)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    procesos = max(1, int(grafica.cfg["video"].get("procesos_render", 1)))
     try:
         try:
-            for k in range(n):
-                proc.stdin.write(grafica.cuadro(k / FPS).tobytes())
+            for datos in _cuadros(grafica, n, procesos):
+                proc.stdin.write(datos)
             proc.stdin.close()
         except BrokenPipeError:
             raise ErrorReel("ffmpeg (video): " + proc.stderr.read().decode(errors="replace")[-400:])
@@ -1588,9 +1668,15 @@ def producir_reel(historias: Sequence[Historia], tipo: str, salida: Path, fecha_
     salida.parent.mkdir(parents=True, exist_ok=True)
     trat = tratamiento(historias, tipo, cfg)
     bloques = guion(historias, tipo, cfg)
+    import time
+
+    t_inicio = time.time()
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = Path(tmp)
+        if voz is None and cfg["voz"].get("motor", "kokoro") == "chatterbox":
+            voz = VozChatterbox(cfg)
         loc = locucion(bloques, cfg, carpeta, voz=voz)
+        t_voz = time.time()
         inicio_voz = cfg["video"]["apertura_s"] - cfg["video"]["voz_anticipo_s"]
         duracion = inicio_voz + loc.duracion + cfg["video"]["cierre_extra_s"]
         escenas = _escenas(loc, bloques, inicio_voz, cfg, len(historias))
@@ -1614,6 +1700,7 @@ def producir_reel(historias: Sequence[Historia], tipo: str, salida: Path, fecha_
         grafica = Grafica(list(historias), trat, loc, escenas, cfg, inicio_voz, fecha_legible, tipo)
         grafica._mapa_bloques = {bi: b["historia"] for bi, b in enumerate(bloques)}
         grafica.videos_fondo = videos_fondo
+        t_mezcla = time.time()
         try:
             render_video(grafica, duracion, audio["mezcla"], salida)
         finally:
@@ -1634,8 +1721,14 @@ def producir_reel(historias: Sequence[Historia], tipo: str, salida: Path, fecha_
             "tomas_reales": tomas,
             "sonido_ambiente": len(ambiente),
         }
+        t_video = time.time()
+        informe["tiempos"] = {"locucion_s": round(t_voz - t_inicio, 1), "mezcla_s": round(t_mezcla - t_voz, 1),
+                              "video_s": round(t_video - t_mezcla, 1),
+                              **{k: (round(v, 1) if isinstance(v, float) else v)
+                                 for k, v in (getattr(voz, "tiempos", None) or {}).items()}}
     problemas = verificar(salida, tipo, cfg, informe)
     informe["problemas"] = problemas
+    informe["tiempos"]["total_s"] = round(time.time() - t_inicio, 1)
     if problemas:
         raise ErrorReel("Control de calidad: " + "; ".join(problemas))
     return informe

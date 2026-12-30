@@ -36,7 +36,8 @@ def _entorno(cfg_path: Path = CONFIG_PATH) -> dict:
     e = cfg.get("entorno", {})
     python = Path(e.get("python", ".venv-voz/bin/python"))
     return {"python": python if python.is_absolute() else RAIZ / python,
-            "limite_s": int(e.get("limite_s", 2700)), "nice": int(e.get("nice", 19))}
+            "limite_s": int(e.get("limite_s", 2700)), "nice": int(e.get("nice", 19)),
+            "hilos": int(cfg.get("voz", {}).get("hilos", 2))}
 
 
 def disponible(cfg_path: Path = CONFIG_PATH) -> bool:
@@ -59,7 +60,8 @@ def producir(historias: list, tipo: str, salida: Path, fecha_legible: str,
         pedido.write_text(json.dumps({"tipo": tipo, "salida": str(salida), "fecha_legible": fecha_legible,
                                       "historias": historias}, ensure_ascii=False, default=str), encoding="utf-8")
         cmd = ["nice", "-n", str(entorno["nice"]), str(entorno["python"]), str(SCRIPT), str(pedido), str(informe_path)]
-        env = {**os.environ, "OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2", "TOKENIZERS_PARALLELISM": "false",
+        hilos = str(entorno["hilos"])
+        env = {**os.environ, "OMP_NUM_THREADS": hilos, "MKL_NUM_THREADS": hilos, "TOKENIZERS_PARALLELISM": "false",
                "HF_HUB_OFFLINE": "1"}  # modelos ya bajados en el servidor: nunca descargar en un ciclo
         try:
             if ejecutar is not None:

@@ -511,7 +511,7 @@ nota sigue saliendo del título sin corregir para no romper enlaces) y push.
 
 `motor_noticias/reels_noticiero.py` + `config/reels_noticiero.json`: locución
 (Chatterbox local con voz argentina de referencia; pausas editadas 0,2-0,4 s),
-música de Kevin MacLeod CC BY 4.0 según el tema (crédito obligatorio, ver
+cortina institucional única de Kevin MacLeod CC BY 4.0, ~20 dB bajo la voz (crédito obligatorio, ver
 `motor_noticias/assets_reels/LICENCIAS.md`; accidentes y tragedias sin música),
 fotos y videos reales SOLO con permiso (`data/material_reels/<id>/material.json`),
 subtítulos sincronizados palabra por palabra, titular y datos clave animados,

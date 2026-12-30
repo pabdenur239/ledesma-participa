@@ -907,6 +907,16 @@ def mezclar_audio(loc: Locucion, trat: dict, cfg: dict, inicio_voz: float, durac
         _ff(["-i", str(cama), "-i", str(voz), "-filter_complex",
              f"[1:a]asplit=1[sc];[0:a][sc]sidechaincompress=threshold={m['duck_umbral']}:ratio={m['duck_ratio']}:"
              f"attack=25:release=450:makeup=1[o]", "-map", "[o]", str(cama_d)])
+        # identidad sonora: la cortina se oye plena en la apertura y en el cierre, y queda baja bajo la voz
+        realce = float(trat.get("realce_cortina_db", m.get("realce_cortina_db", 0.0)))
+        if realce:
+            x = _leer_estereo(cama_d)
+            t = np.arange(x.shape[0]) / SR
+            fin_voz = inicio_voz + loc.duracion
+            sube = np.clip((inicio_voz - 0.15 - t) / 0.6, 0, 1)            # baja antes de que hable
+            vuelve = np.clip((t - (fin_voz + 0.15)) / 0.7, 0, 1)            # vuelve después de la última palabra
+            ganancia = 10 ** (realce * np.maximum(sube, vuelve) / 20)
+            _escribir_estereo(cama_d, x * ganancia[:, None])
         stems["cama"] = cama_d
     if ambiente:
         # sonido original de los videos reales, bajo y atenuado mientras se habla
@@ -936,6 +946,23 @@ def mezclar_audio(loc: Locucion, trat: dict, cfg: dict, inicio_voz: float, durac
          "-map", "[a]", "-ac", "2", "-ar", str(SR), str(mezcla)])
     medidas = medir_mezcla(stems, loc, inicio_voz)
     return {"mezcla": mezcla, "stems": stems, "medidas": medidas}
+
+
+def _leer_estereo(ruta: Path) -> np.ndarray:
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(ruta), "-ac", "2", "-ar", str(SR), "-f", "f32le", "-"],
+                       capture_output=True, timeout=300)
+    return np.frombuffer(r.stdout, dtype=np.float32).reshape(-1, 2).copy()
+
+
+def _escribir_estereo(ruta: Path, x: np.ndarray) -> None:
+    pico = float(np.abs(x).max()) if len(x) else 0.0
+    if pico > 0.95:  # nunca saturar
+        x = x * (0.95 / pico)
+    with wave.open(str(ruta), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype(np.int16).tobytes())
 
 
 def _rms_db(x: np.ndarray) -> float:

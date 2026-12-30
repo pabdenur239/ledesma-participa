@@ -1,25 +1,16 @@
 # Recursos de los Reels formato noticiero (29/12/2026)
 
-## Música (`musica/km_*.mp3`, desde el 30/12/2026)
-Pistas de Kevin MacLeod (incompetech.com) bajo licencia Creative Commons Attribution 4.0
+## Música: identidad sonora (`musica/km_movement_proposition.mp3`, desde el 30/12/2026)
+Una sola cortina institucional para todos los Reels: «Movement Proposition», de Kevin
+MacLeod (incompetech.com), licencia Creative Commons Attribution 4.0
 (https://creativecommons.org/licenses/by/4.0/): uso comercial y en redes permitido, sin
-pago, con crédito. El crédito de cada pista está en `musica/creditos.json`; el generador
-lo pone en pantalla al cierre y tiene que ir también en la descripción de cada
-publicación. Se usan fragmentos de 110 s normalizados a -20 LUFS.
+pago, con crédito. El crédito está en `musica/creditos.json`; el generador lo pone en
+pantalla al cierre y tiene que ir también en la descripción de cada publicación.
 
-| Tema | Pistas |
-|---|---|
-| Resumen diario | Movement Proposition, Rising Game |
-| Locales generales | Wallpaper, Easy Lemon |
-| Urgentes | Hidden Agenda, Cipher |
-| Policiales (no graves) | Investigations, Lightless Dawn |
-| Clima y servicios | Local Forecast, Airport Lounge |
-| Cultura y fiestas | Arroz Con Pollo, Pamgaea |
-| Reclamos vecinales | Inspired, Laid Back Guitars |
-| Accidentes, tragedias y policiales graves | sin música (solo voz) |
-
-`scripts/videos/reels_musica/componer.py` (música generada por código del 29/12) queda
-solo como herramienta; sus pistas ya no se usan.
+Mezcla: plena en la apertura y en el cierre; durante la narración queda unos 20 dB
+(LUFS) debajo de la voz y además baja sola mientras se habla (ducking), con fundidos
+suaves. Urgentes y policiales: más baja. Accidentes, tragedias y policiales graves: sin
+música.
 
 ## Fotos y videos reales
 Solo material del mismo hecho y con permiso: `data/material_reels/<id>/material.json`

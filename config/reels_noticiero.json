@@ -72,16 +72,17 @@
   },
   "mezcla": {
     "lufs": -14,
-    "cama_db": -7,
+    "cama_db": -9,
     "cortina_db": -2,
     "cama_entra_s": 0.0,
-    "cama_fundido_final_s": 2.2,
-    "duck_umbral": 0.06,
-    "duck_ratio": 3,
-    "margen_minimo_db": 10,
-    "margen_maximo_db": 24,
+    "cama_fundido_final_s": 1.2,
+    "duck_umbral": 0.05,
+    "duck_ratio": 4,
+    "margen_minimo_db": 17,
+    "margen_maximo_db": 25,
     "ambiente_db": -14,
-    "_musica": "Pistas de Kevin MacLeod (incompetech.com), CC BY 4.0: créditos en motor_noticias/assets_reels/musica/creditos.json; el crédito va en pantalla al cierre y debe ir en la descripción de cada publicación."
+    "_musica": "Identidad sonora única (30/12/2026): «Movement Proposition» de Kevin MacLeod (incompetech.com), CC BY 4.0. Plena en apertura y cierre, ~20 dB bajo la voz y con atenuación automática mientras se habla. Urgentes y policiales: más baja; tragedias, accidentes y policiales graves: sin música. Crédito en pantalla y en la descripción.",
+    "realce_cortina_db": 10
   },
   "tratamiento": {
     "palabras": {
@@ -181,66 +182,66 @@
       },
       "resumen": {
         "musica": [
-          "km_movement_proposition",
-          "km_rising_game"
+          "km_movement_proposition"
         ],
         "acento": "dorado",
-        "nivel_db": -8,
-        "cortina": null
+        "nivel_db": -9,
+        "cortina": null,
+        "realce_cortina_db": 10
       },
       "urgente": {
         "musica": [
-          "km_hidden_agenda",
-          "km_cipher"
+          "km_movement_proposition"
         ],
         "acento": "rojo",
-        "nivel_db": -9,
-        "cortina": null
+        "nivel_db": -13,
+        "cortina": null,
+        "realce_cortina_db": 5
       },
       "policial": {
         "musica": [
-          "km_investigations",
-          "km_lightless_dawn"
+          "km_movement_proposition"
         ],
         "acento": "dorado",
-        "nivel_db": -11,
-        "cortina": null
+        "nivel_db": -15,
+        "cortina": null,
+        "realce_cortina_db": 5
       },
       "clima_servicios": {
         "musica": [
-          "km_local_forecast",
-          "km_airport_lounge"
+          "km_movement_proposition"
         ],
         "acento": "verde",
-        "nivel_db": -10,
-        "cortina": null
+        "nivel_db": -9,
+        "cortina": null,
+        "realce_cortina_db": 10
       },
       "festivo": {
         "musica": [
-          "km_arroz_con_pollo",
-          "km_pamgaea"
+          "km_movement_proposition"
         ],
         "acento": "dorado",
         "nivel_db": -9,
-        "cortina": null
+        "cortina": null,
+        "realce_cortina_db": 10
       },
       "reclamo": {
         "musica": [
-          "km_inspired",
-          "km_laid_back_guitars"
-        ],
-        "acento": "dorado",
-        "nivel_db": -11,
-        "cortina": null
-      },
-      "general": {
-        "musica": [
-          "km_wallpaper",
-          "km_easy_lemon"
+          "km_movement_proposition"
         ],
         "acento": "dorado",
         "nivel_db": -10,
-        "cortina": null
+        "cortina": null,
+        "realce_cortina_db": 10
+      },
+      "general": {
+        "musica": [
+          "km_movement_proposition"
+        ],
+        "acento": "dorado",
+        "nivel_db": -9,
+        "cortina": null,
+        "realce_cortina_db": 10
       }
     }
   },

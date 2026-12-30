@@ -690,6 +690,11 @@ class VozChatterbox:
             # y el condicionamiento de la voz no cambian
             torch.ao.quantization.quantize_dynamic(self.modelo.t3.tfmr, {torch.nn.Linear}, dtype=torch.qint8,
                                                    inplace=True)
+        if v.get("atencion_rapida"):
+            self._atencion_rapida()
+        if v.get("cuantizar_s3gen"):
+            torch.ao.quantization.quantize_dynamic(self.modelo.s3gen.flow, {torch.nn.Linear}, dtype=torch.qint8,
+                                                   inplace=True)
         ref = Path(v["referencia"])
         self.referencia = ref if ref.is_absolute() else RAIZ / ref
         if not self.referencia.exists():
@@ -702,6 +707,23 @@ class VozChatterbox:
         self.nombre = v["nombre"]
         self.tiempos = {"carga_s": round(time.time() - t0, 1), "voz_s": 0.0, "alineacion_s": 0.0, "intentos": 0,
                         "frases": 0}
+
+    def _atencion_rapida(self):
+        """Chatterbox pasa TODAS las capas a atención explícita para leer la alineación de
+        tres de ellas; las demás vuelven a la atención optimizada (mismo cálculo)."""
+        import copy
+
+        try:
+            from chatterbox.models.t3.inference.alignment_stream_analyzer import LLAMA_ALIGNED_HEADS
+        except ImportError:
+            return
+        espiadas = {c for c, _ in LLAMA_ALIGNED_HEADS}
+        for i, capa in enumerate(getattr(self.modelo.t3.tfmr, "layers", [])):
+            if i in espiadas:
+                continue
+            propia = copy.copy(capa.self_attn.config)
+            propia._attn_implementation = "sdpa"
+            capa.self_attn.config = propia
 
     def _limpiar_ganchos(self):
         """Chatterbox registra un gancho nuevo en las capas de atención en cada frase y

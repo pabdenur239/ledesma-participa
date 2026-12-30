@@ -21,8 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        variante: [antes, nuevo_085, nuevo_int8_085]
-        tipo: [destacada, resumen]
+        tipo: [destacada]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,11 +44,15 @@ jobs:
         run: |
           V=scripts/videos/velocidad
           if [ "${{ matrix.tipo }}" = destacada ]; then N="$V/190559.json"; else N="$V/189125.json $V/188761.json $V/188913.json $V/189455.json"; fi
-          nice -n 19 python $V/medir.py ${{ matrix.variante }} ${{ matrix.tipo }} salida $N
+          # todas las variantes en la MISMA máquina, una después de otra, para compararlas bien
+          for VAR in nuevo_085 int8_085 int8_085_sdpa int8_085_sdpa_s3q; do
+            nice -n 19 python $V/medir.py $VAR ${{ matrix.tipo }} salida $N || true
+          done
+          lscpu | head -20 > salida/cpu_${{ matrix.tipo }}.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: velocidad-${{ matrix.variante }}-${{ matrix.tipo }}
+          name: velocidad-${{ matrix.tipo }}
           path: salida/
 
   guardar:

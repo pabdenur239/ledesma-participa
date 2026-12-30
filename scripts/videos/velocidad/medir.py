@@ -61,12 +61,32 @@ def main():
         cfg["voz"]["hilos"] = int(os.environ.get("HILOS", "4"))
         cfg["video"]["procesos_render"] = int(os.environ.get("PROCESOS", "3"))
         cfg["voz"]["cuantizar_t3"] = "int8" in variante
+        cfg["voz"]["atencion_rapida"] = "sdpa" in variante
+        cfg["voz"]["cuantizar_s3gen"] = "s3q" in variante
         if "085" in variante:
             cfg["voz"]["aciertos_minimos"] = 0.85
     frases = []
     original = rn.VozChatterbox.sintetizar
 
+    perfil = {"t3_s": 0.0, "s3gen_s": 0.0, "marca_s": 0.0}
+
+    def cronometrar(obj, nombre, clave):
+        f = getattr(obj, nombre)
+
+        def envuelta(*a, **k):
+            t = time.time()
+            try:
+                return f(*a, **k)
+            finally:
+                perfil[clave] += time.time() - t
+        setattr(obj, nombre, envuelta)
+
     def espia(self, texto, velocidad):
+        if not getattr(self, "_cronometrado", False):
+            cronometrar(self.modelo.t3, "inference", "t3_s")
+            cronometrar(self.modelo.s3gen, "inference", "s3gen_s")
+            cronometrar(self.modelo.watermarker, "apply_watermark", "marca_s")
+            self._cronometrado = True
         x, tiempos = original(self, texto, velocidad)
         frases.append((texto, x.copy(), self.sr))
         return x, tiempos
@@ -94,7 +114,8 @@ def main():
                         "wer": round(wer(texto, hyp), 3), "transcripcion": hyp})
     cpu = subprocess.run(["bash", "-c", "lscpu | grep -m1 'Model name'"], capture_output=True, text=True).stdout.strip()
     res = {"variante": variante, "tipo": tipo, "cpu": cpu, "nucleos": os.cpu_count(), "python": platform.python_version(),
-           "total_s": round(total, 1), "tiempos": informe.get("tiempos"), "problemas": informe.get("problemas"),
+           "total_s": round(total, 1), "tiempos": informe.get("tiempos"),
+           "perfil": {k: round(v, 1) for k, v in perfil.items()}, "problemas": informe.get("problemas"),
            "duracion_reel_s": (informe.get("archivo") or {}).get("duracion_s"),
            "utmos_medio": round(float(np.mean([d["utmos"] for d in detalle])), 3) if detalle else None,
            "wer_medio": round(float(np.mean([d["wer"] for d in detalle])), 3) if detalle else None,

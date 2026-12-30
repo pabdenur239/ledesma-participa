@@ -515,8 +515,13 @@ cortina institucional única de Kevin MacLeod CC BY 4.0, ~20 dB bajo la voz (cr�
 `motor_noticias/assets_reels/LICENCIAS.md`; accidentes y tragedias sin música),
 fotos y videos reales SOLO con permiso (`data/material_reels/<id>/material.json`),
 subtítulos sincronizados palabra por palabra, titular y datos clave animados,
-apertura y cierre de marca, control de calidad técnico (`verificar`). Solo
-genera el video. La publicación automática de Reels está SUSPENDIDA
-(`config/reels_modalidades.json` habilitado=false) hasta que el propietario
-apruebe el formato; después se integra en `motor_noticias/reels.py` (hoy solo
-en el servidor) en lugar de `armar`. Demo: `scripts/videos/demo_reel_noticiero.py`.
+apertura y cierre de marca, control de calidad técnico (`verificar`).
+APROBADO por el propietario el 30/12/2026 y conectado a las tres modalidades de
+`motor_noticias/reels.py` (urgente, 12:30, 19:30; temporizador `ledesma-reels`,
+`publicar_reels.py`): `armar` arma el pedido y `motor_noticias/reels_formato.py`
+corre `scripts/videos/producir_reel.py` en el entorno aparte `.venv-voz`
+(`requirements-voz.txt`, torch CPU) con `nice 19`; sin ese entorno el ciclo
+devuelve `sin_entorno_voz` y no publica. La descripción lleva el crédito de la
+cortina. El generador anterior sin audio se eliminó y el Reel del día de
+`reels_semanales` ya no lo llama el Motor Continuo. No modificar voz, música ni
+edición aprobadas. Demo: `scripts/videos/demo_reel_noticiero.py`.

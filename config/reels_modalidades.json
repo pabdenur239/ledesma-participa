@@ -1,6 +1,6 @@
 {
-  "_descripcion": "Reels (orden del 28/12/2026). urgente: cualquier horario; destacada: evaluación 12:30; resumen: 19:30. Apagar: habilitado=false. SUSPENDIDO el 29/12/2026 por orden del propietario: no reactivar hasta que apruebe el nuevo formato con locución, música y subtítulos.",
-  "habilitado": false,
+  "_descripcion": "Reels (orden del 28/12/2026). urgente: cualquier horario; destacada: evaluación 12:30; resumen: 19:30. Apagar: habilitado=false. REACTIVADO el 30/12/2026 por orden del propietario con el formato de noticiero aprobado (locución, cortina institucional y subtítulos; config/reels_noticiero.json). Policiales sensibles o sin corroborar quedan para revisión humana.",
+  "habilitado": true,
   "destino": {
     "page_id": "1174992842373499",
     "ig_user_id": "17841439084797086"

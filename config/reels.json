@@ -1,5 +1,5 @@
 {
-  "_descripcion": "REEMPLAZADO el 28/12/2026 por config/reels_modalidades.json (urgente, 12:30 y 19:30). No habilitar: duplicaría Reels.",
+  "_descripcion": "DESACTIVADO EN FORMA DEFINITIVA el 30/12/2026: era el Reel del día sin audio. Los Reels salen solo de config/reels_modalidades.json con el formato aprobado (config/reels_noticiero.json). El Motor Continuo ya no lo llama.",
   "habilitado": false,
   "por_semana": 7,
   "hora_minima": "19:30",

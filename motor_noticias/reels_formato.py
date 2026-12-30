@@ -59,7 +59,8 @@ def producir(historias: list, tipo: str, salida: Path, fecha_legible: str,
         pedido.write_text(json.dumps({"tipo": tipo, "salida": str(salida), "fecha_legible": fecha_legible,
                                       "historias": historias}, ensure_ascii=False, default=str), encoding="utf-8")
         cmd = ["nice", "-n", str(entorno["nice"]), str(entorno["python"]), str(SCRIPT), str(pedido), str(informe_path)]
-        env = {**os.environ, "OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2", "TOKENIZERS_PARALLELISM": "false"}
+        env = {**os.environ, "OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2", "TOKENIZERS_PARALLELISM": "false",
+               "HF_HUB_OFFLINE": "1"}  # modelos ya bajados en el servidor: nunca descargar en un ciclo
         try:
             if ejecutar is not None:
                 codigo = ejecutar(cmd, pedido, informe_path)

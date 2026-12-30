@@ -79,7 +79,7 @@ class Jueces:
         from faster_whisper import WhisperModel
 
         self.torch = torch
-        self.mos = torch.hub.load("tarepan/SpeechMOS:v1.2.0", "utmos22_strong", trust_repo=True)
+        self.mos = torch.hub.load("tarepan/SpeechMOS:v1.2.0", "utmos22_strong", trust_repo=True, skip_validation=True)
         self.asr = WhisperModel("small", device="cpu", compute_type="int8")
 
     def utmos(self, x: np.ndarray, sr: int) -> float:

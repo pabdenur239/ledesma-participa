@@ -83,6 +83,201 @@ class Historia:
     urgente: bool = False
     foto: Optional[Path] = None
     fecha: str = ""                    # dd/mm/aaaa
+    material: list = field(default_factory=list)   # [Material] fotos y videos autorizados del hecho
+
+
+@dataclass
+class Material:
+    """Foto o video REAL del hecho, con permiso de uso. Nunca material de otro
+    acontecimiento ni generado por IA."""
+    tipo: str                 # foto | video
+    ruta: Path
+    credito: str = ""
+    permiso: str = ""         # quién autorizó y cómo (obligatorio)
+    fecha: str = ""           # aaaa-mm-dd de la grabación o la foto
+    sonido_ambiente: bool = False
+
+
+def cargar_material(noticia_id: int, fecha_noticia: str, cfg: dict, base: Optional[Path] = None) -> list:
+    """Lee data/material_reels/<id>/material.json (fotos y videos propios, de vecinos con
+    permiso o de fuentes autorizadas) y descarta lo que no tiene permiso, no existe o es
+    de otra fecha. fecha_noticia: dd/mm/aaaa."""
+    from datetime import date
+
+    carpeta = Path(base or RAIZ / cfg["material"]["carpeta"]) / str(noticia_id)
+    try:
+        items = json.loads((carpeta / "material.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    try:
+        d, m, a = (int(x) for x in fecha_noticia.split("/"))
+        ref = date(a, m, d)
+    except (ValueError, AttributeError):
+        ref = None
+    tolerancia = int(cfg["material"].get("dias_tolerancia", 2))
+    validos = []
+    for it in items:
+        ruta = carpeta / str(it.get("archivo", ""))
+        if it.get("tipo") not in ("foto", "video") or not ruta.is_file() or not str(it.get("permiso", "")).strip():
+            continue
+        if ref is not None and it.get("fecha"):
+            try:
+                if abs((date.fromisoformat(it["fecha"]) - ref).days) > tolerancia:
+                    continue
+            except ValueError:
+                continue
+        if it["tipo"] == "video" and _duracion_medio(ruta) < 2.0:
+            continue
+        validos.append(Material(it["tipo"], ruta, it.get("credito", ""), it["permiso"], it.get("fecha", ""),
+                                bool(it.get("sonido_ambiente", False))))
+    return validos
+
+
+def _duracion_medio(ruta: Path) -> float:
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(ruta)],
+                       capture_output=True, text=True, timeout=60)
+    try:
+        return float(r.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def fragmentos_video(ruta: Path, cantidad: int, largo: float) -> List[float]:
+    """Inicios de los mejores fragmentos: con imagen (ni negra ni quemada), con
+    movimiento y sin congelarse, repartidos a lo largo del video."""
+    dur = _duracion_medio(ruta)
+    if dur <= largo + 0.4:
+        return [0.0]
+    fps = 5
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(ruta), "-vf", f"fps={fps},scale=96:96,format=gray",
+                        "-f", "rawvideo", "-"], capture_output=True, timeout=300)
+    cuadros = np.frombuffer(r.stdout, dtype=np.uint8).reshape(-1, 96 * 96).astype(np.float32)
+    if len(cuadros) < 3:
+        return [0.0]
+    brillo = cuadros.mean(axis=1)
+    mov = np.r_[0, np.abs(np.diff(cuadros, axis=0)).mean(axis=1)]
+    util = (brillo > 25) & (brillo < 235)
+    n = max(1, int(largo * fps))
+    puntajes = []
+    for i in range(0, len(cuadros) - n):
+        if i / fps < 0.3 or not util[i:i + n].all():
+            continue
+        m = mov[i + 1:i + n]
+        congelado = (m < 0.4).mean()
+        puntajes.append((float(np.clip(m.mean(), 0, 25)) - 20 * congelado, i / fps))
+    if not puntajes:
+        return [0.0]
+    puntajes.sort(reverse=True)
+    elegidos: List[float] = []
+    for _, t in puntajes:
+        if all(abs(t - e) >= largo + 0.5 for e in elegidos):
+            elegidos.append(t)
+        if len(elegidos) >= cantidad:
+            break
+    return sorted(elegidos)
+
+
+def armar_fondo_medios(material: list, duracion: float, salida: Path, cfg: dict) -> dict:
+    """Pre-arma el fondo de una noticia: fragmentos de video real y fotos con
+    movimiento suave, en vertical 9:16 sin recortar información (relleno
+    desenfocado cuando la toma es horizontal), con fundidos cortos entre tomas.
+    Devuelve {'video': ruta, 'ambiente': [(archivo, desde, dur, en)]}."""
+    v = cfg["material"]
+    trans = v["transicion_s"]
+    videos = [m for m in material if m.tipo == "video"]
+    fotos = [m for m in material if m.tipo == "foto"]
+    plan = []  # (material, desde, dur)
+    if videos:
+        por_video = max(1, int(math.ceil(duracion / v["fragmento_s"] / len(videos))))
+        for mv in videos:
+            for desde in fragmentos_video(mv.ruta, por_video, v["fragmento_s"]):
+                plan.append((mv, desde, min(v["fragmento_s"], _duracion_medio(mv.ruta) - desde)))
+        # se intercalan las fotos entre fragmentos
+        if fotos:
+            mezclado = []
+            for k, item in enumerate(plan):
+                mezclado.append(item)
+                if k < len(fotos):
+                    mezclado.append((fotos[k], 0.0, v["foto_s"]))
+            plan = mezclado
+    else:
+        plan = [(f, 0.0, v["foto_s"]) for f in fotos]
+    if not plan:
+        raise ErrorReel("Sin material para armar el fondo.")
+    # si falta material, primero se alargan las tomas (hasta un máximo) y recién después se repite
+    total = sum(d for _, _, d in plan) - trans * (len(plan) - 1)
+    if total < duracion:
+        factor = (duracion + trans * (len(plan) - 1)) / sum(d for _, _, d in plan)
+        nuevo = []
+        for m, desde, dur in plan:
+            tope = v["foto_max_s"] if m.tipo == "foto" else min(v["fragmento_max_s"], _duracion_medio(m.ruta) - desde)
+            nuevo.append((m, desde, max(dur, min(dur * factor, tope))))
+        plan = nuevo
+        total = sum(d for _, _, d in plan) - trans * (len(plan) - 1)
+    k = 0
+    base_plan = list(plan)
+    while total < duracion:
+        plan.append(base_plan[k % len(base_plan)])
+        total += plan[-1][2] - trans
+        k += 1
+    entradas, filtros, ambiente = [], [], []
+    for i, (m, desde, dur) in enumerate(plan):
+        fr = int(round(dur * FPS))
+        if m.tipo == "video":
+            entradas += ["-ss", f"{desde:.3f}", "-t", f"{dur:.3f}", "-i", str(m.ruta)]
+            filtros.append(
+                f"[{i}:v]fps={FPS},setpts=PTS-STARTPTS,split=2[a{i}][b{i}];"
+                f"[a{i}]scale={ANCHO}:{ALTO}:force_original_aspect_ratio=increase,crop={ANCHO}:{ALTO},boxblur=30:2,"
+                f"eq=brightness=-0.12[f{i}];"
+                f"[b{i}]scale={ANCHO}:{ALTO}:force_original_aspect_ratio=decrease[c{i}];"
+                f"[f{i}][c{i}]overlay=(W-w)/2:(H-h)/2,format=yuv420p,setsar=1,trim=0:{dur:.3f}[s{i}]")
+        else:
+            entradas += ["-loop", "1", "-t", f"{dur:.3f}", "-i", str(m.ruta)]
+            filtros.append(
+                f"[{i}:v]scale=2160:3840:force_original_aspect_ratio=decrease,split=2[a{i}][b{i}];"
+                f"[a{i}]scale=2160:3840:force_original_aspect_ratio=increase,crop=2160:3840,boxblur=40:2,"
+                f"eq=brightness=-0.12[f{i}];[f{i}][b{i}]overlay=(W-w)/2:(H-h)/2,"
+                f"zoompan=z='1+0.06*on/{fr}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={ANCHO}x{ALTO}:fps={FPS},"
+                f"format=yuv420p,setsar=1,trim=0:{dur:.3f}[s{i}]")
+    # encadenar con fundidos cortos
+    actual, largo_actual = "s0", plan[0][2]
+    for i in range(1, len(plan)):
+        off = largo_actual - trans
+        filtros.append(f"[{actual}][s{i}]xfade=transition=fade:duration={trans}:offset={off:.3f}[x{i}]")
+        actual, largo_actual = f"x{i}", largo_actual + plan[i][2] - trans
+    en = 0.0
+    for i, (m, desde, dur) in enumerate(plan):
+        if m.tipo == "video" and m.sonido_ambiente and en < duracion:
+            ambiente.append((m.ruta, desde, min(dur, duracion - en), en))
+        en += dur - trans
+    filtros.append(f"[{actual}]trim=0:{duracion:.3f},setpts=PTS-STARTPTS[out]")
+    _ff([*entradas, "-filter_complex", ";".join(filtros), "-map", "[out]", "-an", "-c:v", "libx264",
+         "-preset", "veryfast", "-crf", "17", "-r", str(FPS), str(salida)], limite=1800)
+    return {"video": salida, "ambiente": ambiente,
+            "tomas": [(m.tipo, m.ruta.name, round(desde, 2), round(dur, 2)) for m, desde, dur in plan]}
+
+
+class LectorVideo:
+    """Lee un video cuadro por cuadro en orden (para componer encima titulares y subtítulos)."""
+
+    def __init__(self, ruta: Path):
+        self.proc = subprocess.Popen(["ffmpeg", "-v", "error", "-i", str(ruta), "-f", "rawvideo", "-pix_fmt", "rgb24",
+                                      "-s", f"{ANCHO}x{ALTO}", "-"], stdout=subprocess.PIPE)
+        self.indice = -1
+        self.ultimo = Image.new("RGB", (ANCHO, ALTO), CARBON)
+
+    def cuadro(self, indice: int) -> Image.Image:
+        while self.indice < indice:
+            datos = self.proc.stdout.read(ANCHO * ALTO * 3)
+            if len(datos) < ANCHO * ALTO * 3:
+                break
+            self.ultimo = Image.frombytes("RGB", (ANCHO, ALTO), datos)
+            self.indice += 1
+        return self.ultimo
+
+    def cerrar(self):
+        if self.proc.poll() is None:
+            self.proc.kill()
 
 
 # ---------------------------------------------------------------- tratamiento editorial
@@ -128,7 +323,19 @@ def tratamiento(historias: Sequence[Historia], tipo: str, cfg: dict) -> dict:
     else:
         t["pista"] = None
     t["color"] = {"rojo": ROJO, "verde": VERDE}.get(t.get("acento"), DORADO)
+    t["credito_musica"] = credito_musica(t["pista"])
     return t
+
+
+def credito_musica(pista: Optional[str]) -> str:
+    """Crédito obligatorio de la licencia CC BY 4.0 (va en pantalla y en la descripción)."""
+    if not pista:
+        return ""
+    try:
+        c = json.loads((DIR_ASSETS / "musica" / "creditos.json").read_text(encoding="utf-8"))[pista]
+    except (OSError, ValueError, KeyError):
+        return ""
+    return f"Música: «{c['titulo']}», {c['autor']} (incompetech.com), licencia {c['licencia']}"
 
 
 # ---------------------------------------------------------------- guion
@@ -524,6 +731,74 @@ class VozArchivos:
         return x, alinear_palabras(texto.split(), [tuple(p) for p in f["palabras"]], len(x) / sr)
 
 
+def editar_silencios(x: np.ndarray, sr: int, tiempos: Optional[List[tuple]], cfg_voz: dict):
+    """Edita los silencios de una frase sin tocar la voz: quita ruidos sueltos
+    antes de la primera palabra y después de la última (respiraciones, soplidos)
+    y acorta los silencios internos largos. Devuelve el audio y los tiempos de
+    palabra corridos en consecuencia. No acelera ni corta palabras."""
+    w = max(1, int(0.02 * sr))
+    rms = np.sqrt(np.convolve(np.square(x), np.ones(w) / w, mode="same"))
+    if len(x) == 0 or rms.max() <= 0:
+        return x, tiempos
+    db = 20 * np.log10(rms / rms.max() + 1e-9)
+    voz_on = db > cfg_voz.get("umbral_silencio_db", -38.0)
+    ini, fin = 0, len(x)
+    idx = np.where(voz_on)[0]
+    if len(idx):
+        ini, fin = idx[0], idx[-1] + 1
+    if tiempos:
+        # lo que suena fuera de las palabras reconocidas es ruido de cola o de arranque
+        ini = max(ini, int((tiempos[0][0] - 0.12) * sr))
+        lim = int((tiempos[-1][1] + 0.25) * sr)
+        cola = np.where(voz_on[:lim])[0]
+        fin = min(fin, (cola[-1] + 1) if len(cola) else lim)
+    ini = max(0, ini - int(0.03 * sr))
+    fin = min(len(x), fin + int(0.08 * sr))
+    # tramos de silencio interno largos -> se acortan
+    maximo = cfg_voz.get("silencio_interno_max_s", 0.35)
+    objetivo = cfg_voz.get("silencio_interno_s", 0.28)
+    cortes = []  # (inicio_muestra, muestras_quitadas)
+    k = ini
+    while k < fin:
+        if not voz_on[k]:
+            j = k
+            while j < fin and not voz_on[j]:
+                j += 1
+            largo = (j - k) / sr
+            if largo > maximo and j < fin:
+                quitar = int((largo - objetivo) * sr)
+                cortes.append((k + int(objetivo * sr / 2), quitar))
+            k = j
+        else:
+            k += 1
+    partes, pos = [], ini
+    fundido = int(0.008 * sr)
+    for c, q in cortes:
+        partes.append(x[pos:c].copy())
+        pos = c + q
+    partes.append(x[pos:fin].copy())
+    for i in range(1, len(partes)):  # fundidos cortos en cada empalme
+        if len(partes[i - 1]) > fundido and len(partes[i]) > fundido:
+            partes[i - 1][-fundido:] *= np.linspace(1, 0, fundido)
+            partes[i][:fundido] *= np.linspace(0, 1, fundido)
+    y = np.concatenate(partes) if partes else x[ini:fin]
+    f = min(len(y), int(0.03 * sr))
+    if f:
+        y[-f:] *= np.linspace(1, 0, f)
+
+    def mapa(t: float) -> float:
+        m = t * sr - ini
+        for c, q in cortes:
+            if t * sr >= c + q:
+                m -= q
+            elif t * sr > c:
+                m -= t * sr - c
+        return min(max(m, 0.0), len(y)) / sr
+
+    nuevos = [(mapa(a), mapa(b)) for a, b in tiempos] if tiempos else tiempos
+    return y, nuevos
+
+
 def locucion(bloques: List[dict], cfg: dict, carpeta: Path, voz=None) -> Locucion:
     if voz is None:
         motor = cfg["voz"].get("motor", "kokoro")
@@ -546,7 +821,8 @@ def locucion(bloques: List[dict], cfg: dict, carpeta: Path, voz=None) -> Locucio
             habladas = [a_voz(w, pron) for w in visibles]
             x, tiempos = voz.sintetizar(" ".join(habladas), velocidad)
             sr_ref = sr
-            recortado, corte = _recortar_silencio(x, sr)
+            recortado, tiempos = editar_silencios(x, sr, tiempos, cfg["voz"])
+            corte = 0
             dur = len(recortado) / sr
             n_habladas = [len(h.split()) for h in habladas]
             if tiempos is not None and len(tiempos) == sum(n_habladas):
@@ -596,7 +872,8 @@ def _leer_mono(ruta: Path, sr: int = SR) -> np.ndarray:
     return np.frombuffer(r.stdout, dtype=np.float32).copy()
 
 
-def mezclar_audio(loc: Locucion, trat: dict, cfg: dict, inicio_voz: float, duracion: float, carpeta: Path) -> dict:
+def mezclar_audio(loc: Locucion, trat: dict, cfg: dict, inicio_voz: float, duracion: float, carpeta: Path,
+                  ambiente: Optional[list] = None) -> dict:
     """Voz procesada + cama musical atenuada bajo la voz + cortina. Devuelve rutas y mediciones."""
     m = cfg["mezcla"]
     voz = carpeta / "voz.wav"
@@ -631,6 +908,22 @@ def mezclar_audio(loc: Locucion, trat: dict, cfg: dict, inicio_voz: float, durac
              f"[1:a]asplit=1[sc];[0:a][sc]sidechaincompress=threshold={m['duck_umbral']}:ratio={m['duck_ratio']}:"
              f"attack=25:release=450:makeup=1[o]", "-map", "[o]", str(cama_d)])
         stems["cama"] = cama_d
+    if ambiente:
+        # sonido original de los videos reales, bajo y atenuado mientras se habla
+        amb = carpeta / "ambiente.wav"
+        entradas, partes = [], []
+        for i, (ruta, desde, dur, en) in enumerate(ambiente):
+            entradas += ["-ss", f"{desde:.3f}", "-t", f"{dur:.3f}", "-i", str(ruta)]
+            partes.append(f"[{i}:a]aresample={SR},afade=t=in:d=0.3,afade=t=out:st={max(0.0, dur - 0.4):.3f}:d=0.4,"
+                          f"adelay={int(en * 1000)}|{int(en * 1000)}[p{i}]")
+        _ff([*entradas, "-filter_complex", ";".join(partes) + ";" + "".join(f"[p{i}]" for i in range(len(ambiente)))
+             + f"amix=inputs={len(ambiente)}:normalize=0,volume={m['ambiente_db']}dB,apad=whole_dur={duracion:.3f},"
+             f"atrim=0:{duracion:.3f}[a]", "-map", "[a]", "-ac", "2", "-ar", str(SR), str(amb)])
+        amb_d = carpeta / "ambiente_atenuado.wav"
+        _ff(["-i", str(amb), "-i", str(voz), "-filter_complex",
+             f"[0:a][1:a]sidechaincompress=threshold={m['duck_umbral']}:ratio=8:attack=20:release=400[o]",
+             "-map", "[o]", str(amb_d)])
+        stems["ambiente"] = amb_d
     mezcla = carpeta / "mezcla.wav"
     entradas, etiquetas = [], []
     for i, (k, ruta) in enumerate(stems.items()):
@@ -786,11 +1079,22 @@ class Escena:
 class Fondo:
     """Fondo animado: foto real con movimiento suave, o fondo gráfico de marca."""
 
-    def __init__(self, foto: Optional[Path], acento, tema: str, semilla: int):
+    def __init__(self, foto: Optional[Path], acento, tema: str, semilla: int, video: Optional[Path] = None,
+                 inicio: float = 0.0):
         self.acento = acento
         self.tema = tema
         self.rng = np.random.default_rng(semilla)
         self.foto = None
+        self.lector = LectorVideo(video) if video else None
+        self.inicio = inicio
+        if self.lector:
+            capa = Image.new("RGBA", (ANCHO, ALTO), (0, 0, 0, 0))
+            d = ImageDraw.Draw(capa)
+            for i in range(360):
+                d.line((0, i, ANCHO, i), fill=(0, 0, 0, int(170 * (1 - i / 360))))
+            for i in range(900):
+                d.line((0, ALTO - 900 + i, ANCHO, ALTO - 900 + i), fill=(8, 8, 8, int(235 * (i / 900) ** 0.8)))
+            self.degrade = capa
         if foto and Path(foto).exists():
             im = Image.open(foto).convert("RGB")
             # cubrir 1080x1920 con margen para el movimiento
@@ -817,7 +1121,14 @@ class Fondo:
                       "giro": self.rng.uniform(0, 6.28), "col": [self.acento, BLANCO, GRIS][int(self.rng.integers(0, 3))],
                       "fase": self.rng.uniform(0, 6.28)} for _ in range(n)]
 
+    @property
+    def con_medios(self) -> bool:
+        return self.lector is not None or self.foto is not None
+
     def cuadro(self, t: float, progreso: float) -> Image.Image:
+        if self.lector is not None:
+            im = self.lector.cuadro(max(0, int(round((t - self.inicio) * FPS))))
+            return Image.alpha_composite(im.convert("RGBA"), self.degrade).convert("RGB")
         if self.foto is not None:
             fw, fh = self.foto.size
             z = 1.0 + 0.06 * progreso
@@ -910,7 +1221,11 @@ class Grafica:
         if idx not in self.fondos:
             h = self.h[idx] if idx is not None else None
             foto = h.foto if h else None
-            self.fondos[idx] = Fondo(foto, self.acento, self.trat["tema"], semilla=(h.id if h else 7))
+            video = getattr(self, "videos_fondo", {}).get(idx)
+            escena = next((e for e in self.escenas if e.tipo == "historia" and e.historia == idx), None)
+            self.fondos[idx] = Fondo(None if video else foto, self.acento, self.trat["tema"],
+                                     semilla=(h.id if h else 7), video=video,
+                                     inicio=escena.inicio if escena else 0.0)
         return self.fondos[idx]
 
     def _logo(self, im, cx, cy, escala, alfa, progreso=1.0):
@@ -929,7 +1244,8 @@ class Grafica:
 
     def _apertura(self, t, e):
         p = (t - e.inicio) / (e.fin - e.inicio)
-        fondo = self._fondo(e.historia).cuadro(t, 0).convert("RGBA")
+        fondo_h = self._fondo(e.historia)
+        fondo = (fondo_h.cuadro(t, 0) if fondo_h.lector is None else Image.new("RGB", (ANCHO, ALTO), CARBON)).convert("RGBA")
         oscuro = Image.new("RGBA", (ANCHO, ALTO), (8, 8, 10, int(255 * (1 - 0.35 * p))))
         im = Image.alpha_composite(fondo, oscuro)
         d = ImageDraw.Draw(im)
@@ -974,8 +1290,14 @@ class Grafica:
         fuentes = sorted({h.fuente for h in self.h})
         s3 = "Fuente: " + ", ".join(fuentes)
         f3 = _f("Medium", 30)
-        for i, linea in enumerate(_envolver(s3, f3, 900)):
+        lineas = _envolver(s3, f3, 900)
+        for i, linea in enumerate(lineas):
             d.text((ANCHO / 2 - f3.getlength(linea) / 2, ALTO / 2 + 300 + i * 40), linea, font=f3, fill=(*GRIS, int(a * .8)))
+        if self.trat.get("credito_musica"):
+            f4 = _f("Medium", 24)
+            for j, linea in enumerate(_envolver(self.trat["credito_musica"], f4, 900)):
+                d.text((ANCHO / 2 - f4.getlength(linea) / 2, ALTO / 2 + 320 + len(lineas) * 40 + j * 32), linea,
+                       font=f4, fill=(*GRIS, int(a * .7)))
         d.rectangle((70, 70, ANCHO - 70, ALTO - 70), outline=(*DORADO, a), width=4)
         return Image.alpha_composite(im, capa)
 
@@ -988,7 +1310,7 @@ class Grafica:
         capa = Image.new("RGBA", (ANCHO, ALTO), (0, 0, 0, 0))
         d = ImageDraw.Draw(capa)
         lt = t - e.inicio
-        con_foto = self._fondo(i).foto is not None
+        con_foto = self._fondo(i).con_medios
         # cabecera: marca + territorio + fecha
         fm = _f("ExtraBold", 34)
         d.text((MARGEN, 112), "LEDESMA", font=fm, fill=BLANCO)
@@ -1011,9 +1333,18 @@ class Grafica:
             n = f"{i + 1} de {len(self.h)}"
             d.text((x0 + wchip + 24, 188), n, font=_f("Bold", 34), fill=(*BLANCO, int(255 * a)))
         # titular con aparición palabra por palabra
-        ft = _f("ExtraBold", 80 if len(h.titulo) < 70 else 68)
-        lineas = _envolver(h.titulo, ft, ANCHO - 2 * MARGEN)[:5]
-        y = 1010 if con_foto else 360
+        if con_foto:
+            # con fotos o video: titular arriba sobre una franja oscura; la toma queda libre en el centro
+            ft = _f("ExtraBold", 60 if len(h.titulo) < 70 else 54)
+            lineas = _envolver(h.titulo, ft, ANCHO - 2 * MARGEN)[:4]
+            y = 278
+            alto_t = len(lineas) * int(ft.size * 1.16) + 40
+            d.rounded_rectangle((MARGEN - 24, y - 18, ANCHO - MARGEN + 24, y + alto_t), radius=22,
+                                fill=(0, 0, 0, int(165 * _ease(lt / 0.4))))
+        else:
+            ft = _f("ExtraBold", 80 if len(h.titulo) < 70 else 68)
+            lineas = _envolver(h.titulo, ft, ANCHO - 2 * MARGEN)[:5]
+            y = 360
         k = 0
         for linea in lineas:
             x = MARGEN
@@ -1056,6 +1387,12 @@ class Grafica:
         fcr = _f("Medium", 28)
         d.text((MARGEN, 1560), f"Fuente: {h.fuente}", font=fcr, fill=(*GRIS, int(220 * a)))
         im = Image.alpha_composite(im, capa)
+        if not con_foto:
+            # acercamiento lento de cámara sobre la gráfica: nada queda quieto varios segundos
+            z = 1.0 + 0.045 * _ease_io(p)
+            w, hh = int(ANCHO / z), int(ALTO / z)
+            x0, y0 = (ANCHO - w) // 2, int((ALTO - hh) * 0.42)
+            im = im.crop((x0, y0, x0 + w, y0 + hh)).resize((ANCHO, ALTO), Image.BILINEAR)
         return self._subtitulos(im, t)
 
     def _bloque_de(self, palabra):
@@ -1229,15 +1566,37 @@ def producir_reel(historias: Sequence[Historia], tipo: str, salida: Path, fecha_
         loc = locucion(bloques, cfg, carpeta, voz=voz)
         inicio_voz = cfg["video"]["apertura_s"] - cfg["video"]["voz_anticipo_s"]
         duracion = inicio_voz + loc.duracion + cfg["video"]["cierre_extra_s"]
-        audio = mezclar_audio(loc, trat, cfg, inicio_voz, duracion, carpeta)
         escenas = _escenas(loc, bloques, inicio_voz, cfg, len(historias))
+        # fondos con fotos y videos reales del hecho (solo material con permiso)
+        videos_fondo, ambiente, tomas = {}, [], {}
+        for e in escenas:
+            if e.tipo != "historia":
+                continue
+            h = historias[e.historia]
+            material = list(h.material)
+            if h.foto and Path(h.foto).exists():
+                material.append(Material("foto", Path(h.foto), permiso="regla de imágenes del medio"))
+            if not any(m.tipo == "video" for m in material) and len(material) <= 1:
+                continue  # una sola foto: la mueve el fondo clásico, más liviano
+            armado = armar_fondo_medios(material, e.fin - e.inicio + cfg["video"]["transicion_s"],
+                                        carpeta / f"fondo_{e.historia}.mp4", cfg)
+            videos_fondo[e.historia] = armado["video"]
+            tomas[h.id] = armado["tomas"]
+            ambiente += [(r, desde, d, e.inicio + en) for r, desde, d, en in armado["ambiente"]]
+        audio = mezclar_audio(loc, trat, cfg, inicio_voz, duracion, carpeta, ambiente=ambiente)
         grafica = Grafica(list(historias), trat, loc, escenas, cfg, inicio_voz, fecha_legible, tipo)
         grafica._mapa_bloques = {bi: b["historia"] for bi, b in enumerate(bloques)}
-        render_video(grafica, duracion, audio["mezcla"], salida)
+        grafica.videos_fondo = videos_fondo
+        try:
+            render_video(grafica, duracion, audio["mezcla"], salida)
+        finally:
+            for f in grafica.fondos.values():
+                if f.lector:
+                    f.lector.cerrar()
         informe = {
             "tipo": tipo,
             "noticias": [h.id for h in historias],
-            "tratamiento": {k: trat[k] for k in ("tema", "pista", "cortina")},
+            "tratamiento": {k: trat.get(k) for k in ("tema", "pista", "cortina", "credito_musica")},
             "guion": [f for b in bloques for f in b["frases"]],
             "locucion": {"duracion_s": round(loc.duracion, 2), "palabras": len(loc.palabras),
                          "frases_exactas": loc.alineacion_exacta, "frases_proporcionales": loc.alineacion_proporcional,
@@ -1245,6 +1604,8 @@ def producir_reel(historias: Sequence[Historia], tipo: str, salida: Path, fecha_
             "mezcla": audio["medidas"],
             "escenas": [(e.tipo, round(e.inicio, 2), round(e.fin, 2)) for e in escenas],
             "subtitulos": len(grafica.subs),
+            "tomas_reales": tomas,
+            "sonido_ambiente": len(ambiente),
         }
     problemas = verificar(salida, tipo, cfg, informe)
     informe["problemas"] = problemas

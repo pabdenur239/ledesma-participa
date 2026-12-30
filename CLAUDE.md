@@ -510,8 +510,10 @@ nota sigue saliendo del título sin corregir para no romper enlaces) y push.
 ## Reels formato noticiero (29/12/2026)
 
 `motor_noticias/reels_noticiero.py` + `config/reels_noticiero.json`: locución
-(Kokoro-82M local, voz ef_dora), música propia según el tema
-(`motor_noticias/assets_reels/`, ver LICENCIAS.md; tragedias sin música),
+(Chatterbox local con voz argentina de referencia; pausas editadas 0,2-0,4 s),
+música de Kevin MacLeod CC BY 4.0 según el tema (crédito obligatorio, ver
+`motor_noticias/assets_reels/LICENCIAS.md`; accidentes y tragedias sin música),
+fotos y videos reales SOLO con permiso (`data/material_reels/<id>/material.json`),
 subtítulos sincronizados palabra por palabra, titular y datos clave animados,
 apertura y cierre de marca, control de calidad técnico (`verificar`). Solo
 genera el video. La publicación automática de Reels está SUSPENDIDA

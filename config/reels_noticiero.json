@@ -11,8 +11,8 @@
     "temperatura": 0.7,
     "intentos": 2,
     "hilos": 2,
-    "pausa_frase_s": 0.38,
-    "pausa_bloque_s": 0.6,
+    "pausa_frase_s": 0.22,
+    "pausa_bloque_s": 0.4,
     "pronunciacion": {
       "Wollmann": "Uólman",
       "Gral.": "General",
@@ -33,7 +33,10 @@
       "velocidad": 0.97,
       "licencia": "Modelo Kokoro-82M y voces: Apache-2.0 (uso comercial permitido). Fonemas: espeak-ng incluido en piper-tts. El audio generado es propio.",
       "alternativa_masculina": "em_alex"
-    }
+    },
+    "umbral_silencio_db": -38.0,
+    "silencio_interno_max_s": 0.35,
+    "silencio_interno_s": 0.28
   },
   "guion": {
     "max_palabras": {
@@ -71,12 +74,14 @@
     "lufs": -14,
     "cama_db": -7,
     "cortina_db": -2,
-    "cama_entra_s": 1.1,
+    "cama_entra_s": 0.0,
     "cama_fundido_final_s": 2.2,
     "duck_umbral": 0.06,
     "duck_ratio": 3,
     "margen_minimo_db": 10,
-    "margen_maximo_db": 24
+    "margen_maximo_db": 24,
+    "ambiente_db": -14,
+    "_musica": "Pistas de Kevin MacLeod (incompetech.com), CC BY 4.0: créditos en motor_noticias/assets_reels/musica/creditos.json; el crédito va en pantalla al cierre y debe ir en la descripción de cada publicación."
   },
   "tratamiento": {
     "palabras": {
@@ -89,7 +94,17 @@
         "sin vida",
         "victima fatal",
         "homicid",
-        "femicid"
+        "femicid",
+        "accidente",
+        "choque",
+        "chocaron",
+        "vuelco",
+        "volco",
+        "siniestro vial",
+        "incendi",
+        "herid",
+        "grave",
+        "atropell"
       ],
       "emergencia": [
         "alerta",
@@ -110,9 +125,8 @@
         "allanam",
         "delito",
         "comisaria",
-        "choque",
-        "accidente",
-        "volc"
+        "hurto",
+        "estafa"
       ],
       "clima_servicios": [
         "alerta",
@@ -162,72 +176,82 @@
     "temas": {
       "tragedia": {
         "musica": [],
-        "cortina": "cortina_sobria",
         "acento": "dorado",
-        "etiqueta": "INFORMACIÓN"
+        "cortina": null
       },
       "resumen": {
         "musica": [
-          "informativo_a",
-          "informativo_b"
+          "km_movement_proposition",
+          "km_rising_game"
         ],
-        "cortina": "cortina_informativa",
-        "acento": "dorado"
+        "acento": "dorado",
+        "nivel_db": -8,
+        "cortina": null
       },
       "urgente": {
         "musica": [
-          "tension_a",
-          "tension_b"
+          "km_hidden_agenda",
+          "km_cipher"
         ],
-        "cortina": "cortina_urgente",
         "acento": "rojo",
-        "nivel_db": -13
+        "nivel_db": -9,
+        "cortina": null
       },
       "policial": {
         "musica": [
-          "policial_a",
-          "policial_b"
+          "km_investigations",
+          "km_lightless_dawn"
         ],
-        "cortina": "cortina_sobria",
         "acento": "dorado",
-        "nivel_db": -14
+        "nivel_db": -11,
+        "cortina": null
       },
       "clima_servicios": {
         "musica": [
-          "suave_a",
-          "suave_b"
+          "km_local_forecast",
+          "km_airport_lounge"
         ],
-        "cortina": "cortina_informativa",
         "acento": "verde",
-        "nivel_db": -12
+        "nivel_db": -10,
+        "cortina": null
       },
       "festivo": {
         "musica": [
-          "festivo_a",
-          "festivo_b"
+          "km_arroz_con_pollo",
+          "km_pamgaea"
         ],
-        "cortina": "cortina_festiva",
         "acento": "dorado",
-        "nivel_db": -11
+        "nivel_db": -9,
+        "cortina": null
       },
       "reclamo": {
         "musica": [
-          "neutral_a",
-          "neutral_b"
+          "km_inspired",
+          "km_laid_back_guitars"
         ],
-        "cortina": "cortina_informativa",
         "acento": "dorado",
-        "nivel_db": -13
+        "nivel_db": -11,
+        "cortina": null
       },
       "general": {
         "musica": [
-          "neutral_a",
-          "neutral_b"
+          "km_wallpaper",
+          "km_easy_lemon"
         ],
-        "cortina": "cortina_informativa",
         "acento": "dorado",
-        "nivel_db": -12
+        "nivel_db": -10,
+        "cortina": null
       }
     }
+  },
+  "material": {
+    "_descripcion": "Fotos y videos REALES del hecho con permiso de uso: data/material_reels/<id de noticia>/material.json (lista de {archivo, tipo: foto|video, permiso, credito, fecha aaaa-mm-dd, sonido_ambiente}). Sin permiso, sin archivo o de otra fecha: se descarta. Nunca material de otro acontecimiento ni generado por IA.",
+    "carpeta": "data/material_reels",
+    "dias_tolerancia": 2,
+    "fragmento_s": 3.2,
+    "foto_s": 3.5,
+    "transicion_s": 0.35,
+    "fragmento_max_s": 6.0,
+    "foto_max_s": 6.0
   }
 }

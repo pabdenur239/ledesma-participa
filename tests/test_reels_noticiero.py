@@ -53,17 +53,23 @@ def test_musica_segun_el_tipo_de_noticia():
     assert urg["tema"] == "urgente" and urg["color"] == rn.ROJO
     pol = rn.tratamiento([_h(titulo="Operativo policial en Calilegua", oraciones=["Intervino la policía."])], "destacada", CFG)
     assert pol["tema"] == "policial"
+    acc = rn.tratamiento([_h(titulo="Volcó un auto en la ruta 34", oraciones=["El conductor resultó herido."])],
+                         "destacada", CFG)
+    assert acc["tema"] == "tragedia" and acc["pista"] is None
 
 
 def test_variantes_musicales_y_archivos_existentes():
     pistas = set()
     for tema in CFG["tratamiento"]["temas"].values():
-        for nombre in tema["musica"] + [tema["cortina"]]:
+        for nombre in tema["musica"] + ([tema["cortina"]] if tema.get("cortina") else []):
             assert (rn.DIR_ASSETS / "musica" / f"{nombre}.mp3").exists(), nombre
+            if tema["musica"]:
+                assert rn.credito_musica(nombre if nombre in tema["musica"] else None) or nombre not in tema["musica"]
         if tema["musica"]:
             assert len(tema["musica"]) >= 2  # nunca la misma música en todas las publicaciones
         pistas.update(tema["musica"])
     assert len(pistas) >= 10
+    assert "Kevin MacLeod" in rn.credito_musica("km_wallpaper")
 
 
 def test_datos_clave_salen_del_texto():

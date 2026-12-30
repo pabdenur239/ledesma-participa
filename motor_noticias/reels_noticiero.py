@@ -2,9 +2,9 @@
 
 Produce un Reel vertical 1080x1920 con:
   - apertura breve con la identidad de Ledesma Participa y cortina propia;
-  - locución con voz neural local y gratuita (Kokoro-82M, Apache-2.0, voz
-    «ef_dora» en español latinoamericano): no usa APIs pagas ni envía textos
-    afuera;
+  - locución con voz neural local y gratuita: Chatterbox Multilingual (MIT)
+    con una voz argentina de referencia (alternativa: Kokoro-82M); no usa
+    APIs pagas ni envía textos afuera;
   - música elegida según el tipo de noticia (composiciones propias, ver
     `scripts/videos/reels_musica/`), siempre por debajo de la voz y con
     atenuación automática mientras se habla; en tragedias y accidentes
@@ -198,6 +198,33 @@ def _palabras_clave(texto: str) -> set:
     return {w for w in re.findall(r"[a-z0-9ñ]+", _plano(texto)) if len(w) > 3 or w.isdigit()}
 
 
+_LUGARES = r"(?:avenida|calle|ruta|plaza|barrio|parque|predio|playón|club|escuela|hospital|cancha|polideportivo)"
+
+
+def oralizar(frases: List[str], lugar: str = "") -> List[str]:
+    """Adapta el texto publicado para escucharlo, sin agregar datos: frases más
+    cortas, verbos simples y sin repetir el nombre largo de la localidad."""
+    salida, dicho = [], set()
+    for f in frases:
+        f = re.sub(r"\bse (realizará|llevará a cabo|desarrollará|concretará)\b", "será", f)
+        f = re.sub(r"\bse (realizarán|llevarán a cabo|desarrollarán)\b", "serán", f)
+        partes = [f]
+        m = re.search(rf"^(.{{40,}}?\bserán?\b.{{10,}}?)\s+en (la|el) ({_LUGARES}\b.+?)\.$", f)
+        if len(f.split()) > 20 and m:
+            verbo = "Van a ser" if re.search(r"\bserán\b", m.group(1)) else "Va a ser"
+            resto = re.sub(r"\s+de (Libertador General San Martín|Libertador|Calilegua|Fraile Pintado|Yuto|Caimancito"
+                           r"|El Talar|San Pedro)$", r", en \1", m.group(3))
+            partes = [m.group(1).rstrip(",") + ".", f"{verbo} en {m.group(2)} {resto}."]
+        for parte in partes:
+            for largo, corto in (("Libertador General San Martín", "Libertador"),):
+                if largo in parte:
+                    if largo in dicho:
+                        parte = parte.replace(largo, corto)
+                    dicho.add(largo)
+            salida.append(parte)
+    return salida
+
+
 def guion(historias: Sequence[Historia], tipo: str, cfg: dict) -> List[dict]:
     """Bloques de locución. Cada bloque: {'historia': i, 'frases': [str]}.
 
@@ -220,6 +247,8 @@ def guion(historias: Sequence[Historia], tipo: str, cfg: dict) -> List[dict]:
             if sum(len(f.split()) for f in frases) + len(o.split()) > por_historia and frases:
                 break
             frases.append(o)
+        if g.get("oralizar", True):
+            frases = oralizar(frases, h.lugar)
         if tipo != "resumen":
             frases.append(g["credito_fuente"].format(fuente=h.fuente))
         bloques.append({"historia": i, "frases": frases})
@@ -324,7 +353,7 @@ _VOZ_CACHE = {}
 
 
 def _voz(cfg: dict) -> VozKokoro:
-    v = cfg["voz"]
+    v = cfg["voz"].get("kokoro", cfg["voz"])
     carpeta = Path(v["modelo"])
     if not carpeta.is_absolute():
         carpeta = RAIZ / carpeta
@@ -336,20 +365,171 @@ def _voz(cfg: dict) -> VozKokoro:
     return _VOZ_CACHE[clave]
 
 
-def _recortar_silencio(x: np.ndarray, sr: int, umbral: float = 0.008):
-    env = np.abs(x)
-    idx = np.where(env > umbral)[0]
+def _recortar_silencio(x: np.ndarray, sr: int, umbral_db: float = -35.0):
+    """Quita silencio y ruido de cola (respiración, soplido) antes y después de la frase."""
+    w = max(1, int(0.02 * sr))
+    rms = np.sqrt(np.convolve(np.square(x), np.ones(w) / w, mode="same"))
+    if rms.max() <= 0:
+        return x, 0
+    db = 20 * np.log10(rms / rms.max() + 1e-9)
+    idx = np.where(db > umbral_db)[0]
     if len(idx) == 0:
         return x, 0
-    a = max(0, idx[0] - int(0.02 * sr))
-    b = min(len(x), idx[-1] + int(0.06 * sr))
-    return x[a:b], a
+    a = max(0, idx[0] - int(0.04 * sr))
+    b = min(len(x), idx[-1] + int(0.12 * sr))
+    y = x[a:b].copy()
+    f = min(len(y), int(0.03 * sr))
+    if f:
+        y[-f:] *= np.linspace(1, 0, f)
+    return y, a
 
 
-def locucion(bloques: List[dict], cfg: dict, carpeta: Path) -> Locucion:
-    voz = _voz(cfg)
+def _norm_token(w: str) -> str:
+    t = _plano(w)
+    t = re.sub(r"[^a-z0-9ñ]", "", t)
+    if t.isdigit():
+        return "".join(numero_a_palabras(int(t)).split())
+    return t
+
+
+def alinear_palabras(habladas: List[str], reconocidas: List[tuple], duracion: float) -> List[tuple]:
+    """Tiempo de cada palabra del guion hablado a partir de una transcripción
+    con marcas por palabra (Whisper). Las que no se reconocen se interpolan."""
+    import difflib
+
+    # Whisper puede escribir "150" donde el guion dice "ciento cincuenta": se expande.
+    rec_tokens, rec_tiempos = [], []
+    for w, a, b in reconocidas:
+        partes = _plano(w)
+        partes = re.sub(r"\d+", lambda m: " " + numero_a_palabras(int(m.group(0))) + " ", partes).split()
+        partes = [x for x in (re.sub(r"[^a-z0-9ñ]", "", y) for y in partes) if x] or [""]
+        paso = (b - a) / len(partes)
+        for k, x in enumerate(partes):
+            rec_tokens.append(x)
+            rec_tiempos.append((a + k * paso, a + (k + 1) * paso))
+    guion_tokens = [re.sub(r"[^a-z0-9ñ]", "", _plano(w)) for w in habladas]
+    tiempos: List[Optional[tuple]] = [None] * len(guion_tokens)
+    sm = difflib.SequenceMatcher(a=guion_tokens, b=rec_tokens, autojunk=False)
+    for bloque in sm.get_matching_blocks():
+        for k in range(bloque.size):
+            tiempos[bloque.a + k] = rec_tiempos[bloque.b + k]
+    # interpolación de las no reconocidas, proporcional a sus letras
+    pesos = [max(1, len(t)) for t in guion_tokens]
+    i = 0
+    while i < len(tiempos):
+        if tiempos[i] is not None:
+            i += 1
+            continue
+        j = i
+        while j < len(tiempos) and tiempos[j] is None:
+            j += 1
+        ini = tiempos[i - 1][1] if i > 0 else 0.0
+        fin = tiempos[j][0] if j < len(tiempos) else duracion
+        fin = max(fin, ini + 0.05 * (j - i))
+        total = sum(pesos[i:j])
+        acum = ini
+        for k in range(i, j):
+            d = (fin - ini) * pesos[k] / total
+            tiempos[k] = (acum, acum + d)
+            acum += d
+        i = j
+    # monotonía
+    salida, ultimo = [], 0.0
+    for a, b in tiempos:
+        a = max(a, ultimo)
+        b = max(b, a + 0.03)
+        salida.append((a, b))
+        ultimo = a
+    return salida
+
+
+class _Alineador:
+    _modelo = None
+
+    @classmethod
+    def palabras(cls, x: np.ndarray, sr: int, modelo: str = "small") -> List[tuple]:
+        from faster_whisper import WhisperModel
+        import librosa
+
+        if cls._modelo is None:
+            cls._modelo = WhisperModel(modelo, device="cpu", compute_type="int8", cpu_threads=2)
+        y = librosa.resample(x.astype(np.float32), orig_sr=sr, target_sr=16000)
+        segs, _ = cls._modelo.transcribe(y, language="es", beam_size=5, word_timestamps=True)
+        return [(w.word.strip(), w.start, w.end) for s in segs for w in (s.words or [])]
+
+
+class VozChatterbox:
+    """Chatterbox Multilingual (Resemble AI, licencia MIT), local y gratuita.
+    Clona la voz de una grabación de referencia (con consentimiento o de un
+    corpus libre) y habla en español con ese acento. Las marcas por palabra se
+    obtienen alineando con Whisper (local)."""
+
+    def __init__(self, cfg: dict):
+        import torch
+        from chatterbox.mtl_tts import ChatterboxMultilingualTTS
+
+        v = cfg["voz"]
+        torch.set_num_threads(int(v.get("hilos", 2)))  # NEXORA tiene prioridad en el servidor
+        self.modelo = ChatterboxMultilingualTTS.from_pretrained(device="cpu")
+        ref = Path(v["referencia"])
+        self.referencia = ref if ref.is_absolute() else RAIZ / ref
+        if not self.referencia.exists():
+            raise ErrorReel(f"Falta la grabación de referencia de la voz: {self.referencia}")
+        self.cfg = v
+        self.sr = self.modelo.sr
+        self.expresividad = v.get("expresividad", 0.55)
+        self.nombre = v["nombre"]
+
+    def sintetizar(self, texto: str, velocidad: float):
+        import torch
+
+        mejor = None
+        for intento in range(int(self.cfg.get("intentos", 2))):
+            torch.manual_seed(1000 + intento)
+            wav = self.modelo.generate(texto, language_id="es", audio_prompt_path=str(self.referencia),
+                                       exaggeration=self.expresividad, cfg_weight=self.cfg.get("cfg", 0.5),
+                                       temperature=self.cfg.get("temperatura", 0.7))
+            x = wav.squeeze(0).numpy().astype(np.float32)
+            rec = _Alineador.palabras(x, self.sr)
+            palabras = texto.split()
+            tokens_rec = {_norm_token(w) for w, _, _ in rec}
+            aciertos = sum(1 for w in palabras if _norm_token(w) in tokens_rec) / max(1, len(palabras))
+            if mejor is None or aciertos > mejor[0]:
+                mejor = (aciertos, x, rec)
+            if aciertos >= 0.95:
+                break
+        _, x, rec = mejor
+        return x, alinear_palabras(texto.split(), rec, len(x) / self.sr)
+
+
+class VozArchivos:
+    """Locución ya generada por el mismo motor fuera de esta máquina (prueba de
+    voces): lee los WAV y las marcas de tiempo por palabra del JSON."""
+
+    def __init__(self, ruta_json: Path):
+        self.datos = json.loads(Path(ruta_json).read_text(encoding="utf-8"))
+        self.dir = Path(ruta_json).parent
+        self.sr = int(self.datos["sr"])
+        self.nombre = self.datos.get("nombre") or f"Chatterbox Multilingual (MIT), voz {self.datos.get('voz', '')}"
+
+    def sintetizar(self, texto: str, velocidad: float):
+        import soundfile as sf
+
+        f = next((f for f in self.datos["frases"] if f["hablado"] == texto), None)
+        if f is None:
+            raise ErrorReel(f"La locución externa no tiene la frase: {texto}")
+        x, sr = sf.read(self.dir / f["wav"], dtype="float32")
+        if sr != self.sr:
+            raise ErrorReel("Frecuencia de muestreo inesperada en la locución externa.")
+        return x, alinear_palabras(texto.split(), [tuple(p) for p in f["palabras"]], len(x) / sr)
+
+
+def locucion(bloques: List[dict], cfg: dict, carpeta: Path, voz=None) -> Locucion:
+    if voz is None:
+        motor = cfg["voz"].get("motor", "kokoro")
+        voz = VozChatterbox(cfg) if motor == "chatterbox" else _voz(cfg)
     sr = voz.sr
-    velocidad = cfg["voz"].get("velocidad", 1.0)
+    velocidad = cfg["voz"].get("velocidad", cfg["voz"].get("kokoro", {}).get("velocidad", 1.0))
     pron = cfg["voz"].get("pronunciacion", {})
     pausa_frase = cfg["voz"]["pausa_frase_s"]
     pausa_bloque = cfg["voz"]["pausa_bloque_s"]
@@ -420,11 +600,15 @@ def mezclar_audio(loc: Locucion, trat: dict, cfg: dict, inicio_voz: float, durac
     """Voz procesada + cama musical atenuada bajo la voz + cortina. Devuelve rutas y mediciones."""
     m = cfg["mezcla"]
     voz = carpeta / "voz.wav"
+    procesada = carpeta / "voz_procesada.wav"
+    # dos pasadas: el filtro de sonoridad no debe ir en la misma cadena que el retardo (corre la voz)
     _ff(["-i", str(loc.ruta_wav), "-af",
          "highpass=f=85,lowpass=f=11000,equalizer=f=3200:t=q:w=1.2:g=2.5,equalizer=f=250:t=q:w=1:g=-2,"
-         "acompressor=threshold=-21dB:ratio=3:attack=8:release=120:makeup=3,"
-         f"adelay={int(inicio_voz * 1000)}|{int(inicio_voz * 1000)},apad=whole_dur={duracion:.3f},"
-         f"atrim=0:{duracion:.3f},aresample={SR}", "-ac", "1", str(voz)])
+         f"acompressor=threshold=-21dB:ratio=3:attack=8:release=120:makeup=3,loudnorm=I=-18:TP=-2:LRA=9,aresample={SR}",
+         "-ac", "1", str(procesada)])
+    _ff(["-i", str(procesada), "-af",
+         f"adelay={int(inicio_voz * 1000)},apad=whole_dur={duracion:.3f},atrim=0:{duracion:.3f}",
+         "-ac", "1", "-ar", str(SR), str(voz)])
     stems = {"voz": voz}
     if trat.get("cortina"):
         cortina = carpeta / "cortina.wav"
@@ -453,7 +637,8 @@ def mezclar_audio(loc: Locucion, trat: dict, cfg: dict, inicio_voz: float, durac
         entradas += ["-i", str(ruta)]
         etiquetas.append(f"[{i}:a]")
     _ff([*entradas, "-filter_complex",
-         f"{''.join(etiquetas)}amix=inputs={len(stems)}:normalize=0:duration=first,"
+         f"{''.join(etiquetas)}amix=inputs={len(stems)}:normalize=0:duration=longest,"
+         f"apad=whole_dur={duracion:.3f},atrim=0:{duracion:.3f},"
          f"loudnorm=I={m['lufs']}:TP=-1.5:LRA=11,aresample={SR}[a]",
          "-map", "[a]", "-ac", "2", "-ar", str(SR), str(mezcla)])
     medidas = medir_mezcla(stems, loc, inicio_voz)
@@ -968,9 +1153,12 @@ def render_video(grafica: Grafica, duracion: float, audio: Path, salida: Path) -
            "-shortest", "-movflags", "+faststart", str(salida)]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
     try:
-        for k in range(n):
-            proc.stdin.write(grafica.cuadro(k / FPS).tobytes())
-        proc.stdin.close()
+        try:
+            for k in range(n):
+                proc.stdin.write(grafica.cuadro(k / FPS).tobytes())
+            proc.stdin.close()
+        except BrokenPipeError:
+            raise ErrorReel("ffmpeg (video): " + proc.stderr.read().decode(errors="replace")[-400:])
         err = proc.stderr.read().decode(errors="replace")
         if proc.wait(timeout=600) != 0:
             raise ErrorReel("ffmpeg (video): " + err[-400:])
@@ -1027,7 +1215,7 @@ def verificar(ruta: Path, tipo: str, cfg: dict, informe: dict) -> List[str]:
 
 
 def producir_reel(historias: Sequence[Historia], tipo: str, salida: Path, fecha_legible: str,
-                  cfg: Optional[dict] = None) -> dict:
+                  cfg: Optional[dict] = None, voz=None) -> dict:
     """Genera el Reel y devuelve un informe. Lanza ErrorReel si no pasa el control de calidad."""
     cfg = cfg or cargar_config()
     if not historias:
@@ -1038,7 +1226,7 @@ def producir_reel(historias: Sequence[Historia], tipo: str, salida: Path, fecha_
     bloques = guion(historias, tipo, cfg)
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = Path(tmp)
-        loc = locucion(bloques, cfg, carpeta)
+        loc = locucion(bloques, cfg, carpeta, voz=voz)
         inicio_voz = cfg["video"]["apertura_s"] - cfg["video"]["voz_anticipo_s"]
         duracion = inicio_voz + loc.duracion + cfg["video"]["cierre_extra_s"]
         audio = mezclar_audio(loc, trat, cfg, inicio_voz, duracion, carpeta)
@@ -1053,7 +1241,7 @@ def producir_reel(historias: Sequence[Historia], tipo: str, salida: Path, fecha_
             "guion": [f for b in bloques for f in b["frases"]],
             "locucion": {"duracion_s": round(loc.duracion, 2), "palabras": len(loc.palabras),
                          "frases_exactas": loc.alineacion_exacta, "frases_proporcionales": loc.alineacion_proporcional,
-                         "voz": cfg["voz"]["nombre"]},
+                         "voz": getattr(voz, "nombre", None) or cfg["voz"]["nombre"]},
             "mezcla": audio["medidas"],
             "escenas": [(e.tipo, round(e.inicio, 2), round(e.fin, 2)) for e in escenas],
             "subtitulos": len(grafica.subs),

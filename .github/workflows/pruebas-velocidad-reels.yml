@@ -1,0 +1,71 @@
+# Medición de velocidad de producción de Reels (30/12/2026, orden del propietario de
+# bajar el tiempo a menos de 10 minutos). Corre solo en la rama de prueba
+# pruebas/velocidad-reels: no despliega, no usa secretos ni publica nada.
+name: Pruebas de velocidad (Reels)
+
+on:
+  push:
+    branches: [pruebas/velocidad-reels]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pruebas-velocidad-reels
+  cancel-in-progress: true
+
+jobs:
+  medir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        variante: [antes, nuevo, nuevo_int8]
+        tipo: [destacada, resumen]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar (igual que el entorno de voz del servidor)
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          python -m pip install -q --upgrade pip
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q -r requirements-voz.txt
+          cp scripts/videos/velocidad/reels_noticiero_antes.py motor_noticias/
+          python -c "from chatterbox.mtl_tts import ChatterboxMultilingualTTS as C; C.from_pretrained(device='cpu')"
+          python -c "from faster_whisper import WhisperModel as W; W('small', device='cpu', compute_type='int8')"
+      - name: Medir
+        env:
+          HF_HUB_OFFLINE: "1"
+          HILOS: "4"
+          PROCESOS: "3"
+        run: |
+          V=scripts/videos/velocidad
+          if [ "${{ matrix.tipo }}" = destacada ]; then N="$V/190559.json"; else N="$V/189125.json $V/188761.json $V/188913.json $V/189455.json"; fi
+          nice -n 19 python $V/medir.py ${{ matrix.variante }} ${{ matrix.tipo }} salida $N
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: velocidad-${{ matrix.variante }}-${{ matrix.tipo }}
+          path: salida/
+
+  guardar:
+    needs: medir
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: scripts/videos/velocidad/resultados
+          merge-multiple: true
+      - name: Guardar resultados en la rama de prueba
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f scripts/videos/velocidad/resultados || true
+          git commit -q -m "Resultados de la medición de velocidad de Reels" || exit 0
+          git push -q origin HEAD:pruebas/velocidad-reels

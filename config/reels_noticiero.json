@@ -74,7 +74,8 @@
     "apertura_s": 1.8,
     "voz_anticipo_s": 0.25,
     "cierre_extra_s": 1.6,
-    "transicion_s": 0.35
+    "transicion_s": 0.35,
+    "procesos_render": 3
   },
   "mezcla": {
     "lufs": -14,

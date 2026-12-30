@@ -1,0 +1,18 @@
+[Unit]
+Description=Ledesma Participa - Reels (urgentes, 12:30 y 19:30)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ledesma
+WorkingDirectory=/opt/ledesma-participa
+EnvironmentFile=/opt/ledesma-participa/.env
+ExecStart=/opt/ledesma-participa/.venv/bin/python /opt/ledesma-participa/publicar_reels.py
+TimeoutStartSec=7200
+# La locución en CPU usa mucho: NEXORA, DOSIS y la web tienen prioridad.
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=200%
+CPUWeight=20
+MemoryMax=5G
+MemorySwapMax=512M

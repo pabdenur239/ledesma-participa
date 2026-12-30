@@ -16,7 +16,7 @@
     "cfg": 0.5,
     "temperatura": 0.7,
     "intentos": 2,
-    "hilos": 4,
+    "hilos": 5,
     "pausa_frase_s": 0.22,
     "pausa_bloque_s": 0.4,
     "pronunciacion": {
@@ -42,7 +42,9 @@
     },
     "umbral_silencio_db": -38.0,
     "silencio_interno_max_s": 0.35,
-    "silencio_interno_s": 0.28
+    "silencio_interno_s": 0.28,
+    "cuantizar_t3": true,
+    "aciertos_minimos": 0.85
   },
   "guion": {
     "max_palabras": {

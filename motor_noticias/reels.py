@@ -416,6 +416,13 @@ def candidatas_a_reel(db: Database, ahora: datetime, registro: list, config: dic
     hoy, hora = ahora.strftime("%Y-%m-%d"), ahora.strftime("%H:%M")
     hechos = {r["tipo"] for r in registro if r.get("fecha") == hoy}
     salida = []
+    u = config["urgente"]
+    if u["habilitado"]:
+        # urgentes que esperan una segunda fuente: si se confirman, la voz ya está lista
+        en_espera = [n for n in sorted(noticias, key=lambda n: _orden(n, ahora))
+                     if not ya_en_reel(n, registro, ahora)
+                     and evaluar_urgente(db, n, ahora, config).startswith("revision: policial")][:2]
+        salida += [("urgente", [n]) for n in en_espera]
     d, r = config["destacada"], config["resumen"]
     if d["habilitado"] and hora <= d["hasta"] and "destacada" not in hechos:
         n = elegir_destacada(noticias, registro, ahora)
@@ -426,6 +433,17 @@ def candidatas_a_reel(db: Database, ahora: datetime, registro: list, config: dic
         if lista:
             salida.append(("resumen", lista))
     return salida
+
+
+def _frases_fijas(noticias: list) -> list:
+    """Frases que lleva cualquier Reel: el cierre y el crédito de cada fuente activa. Con
+    ellas listas, un urgente solo genera en el momento su titular y su texto."""
+    try:
+        g = json.loads((RAIZ / "config" / "reels_noticiero.json").read_text(encoding="utf-8"))["guion"]
+    except (OSError, ValueError, KeyError):
+        return []
+    fuentes = sorted({(n.get("nombre_fuente") or "").strip() or "Ledesma Participa" for n in noticias})
+    return [g["cierre"], g["apertura_resumen"]] + [g["credito_fuente"].format(fuente=f) for f in fuentes]
 
 
 def prelocutar(db: Database, ahora: datetime, registro: list, config: dict, directorio: Path) -> str:
@@ -449,6 +467,9 @@ def prelocutar(db: Database, ahora: datetime, registro: list, config: dict, dire
 
     guiones = []
     fecha_legible = ahora.strftime("%d/%m/%Y")
+    fijas = _frases_fijas(publicadas(db, ahora))
+    if fijas:
+        guiones.append({"tipo": "fijas", "frases": fijas, "historias": []})
     for tipo, notas in candidatas_a_reel(db, ahora, registro, config):
         pedido, _ = _pedido(db, tipo, notas, fecha_legible, con_foto=False)
         if pedido:

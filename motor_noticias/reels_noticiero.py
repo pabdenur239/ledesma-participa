@@ -30,6 +30,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 import re
 import subprocess
 import tempfile
@@ -784,7 +785,14 @@ class VozGuardada:
 
     def tiene(self, texto: str) -> bool:
         a, j = self._rutas(texto)
-        return a.is_file() and j.is_file()
+        if a.is_file() and j.is_file():
+            try:  # lo que se sigue usando (cierre, créditos) no vence
+                os.utime(a)
+                os.utime(j)
+            except OSError:
+                pass
+            return True
+        return False
 
     @property
     def tiempos(self) -> dict:
@@ -847,7 +855,11 @@ def prelocutar(pedidos: List[dict], cfg: dict, voz: "VozGuardada", limite_s: flo
     inicio = time.time()
     pendientes = []
     for p in pedidos:
-        for t in frases_habladas(guion(p["historias"], p["tipo"], cfg), cfg):
+        if p["tipo"] == "fijas":  # frases que se repiten en todos los Reels (cierre, créditos de fuente)
+            bloques = [{"historia": None, "frases": [f]} for f in p["frases"]]
+        else:
+            bloques = guion(p["historias"], p["tipo"], cfg)
+        for t in frases_habladas(bloques, cfg):
             if t not in pendientes and not voz.tiene(t):
                 pendientes.append(t)
     hechas, motivo = 0, "completo"

@@ -49,8 +49,8 @@ def main(ruta_pedido: str, ruta_informe: str) -> int:
             # voz por adelantado para notas candidatas a Reel: no produce video ni publica
             voz = VozGuardada(cfg)
             voz.limpiar(float(cfg["voz"].get("guardado_dias", 3)))
-            pedidos = [{"tipo": g["tipo"], "historias": historias_de(g, cfg, con_material=False)}
-                       for g in pedido["guiones"]]
+            pedidos = [{"tipo": g["tipo"], "frases": g.get("frases") or [],
+                        "historias": historias_de(g, cfg, con_material=False)} for g in pedido["guiones"]]
             informe = prelocutar(pedidos, cfg, voz, float(pedido.get("limite_s", 420)), pedido.get("carga_maxima"))
             informe.update(aprobado=True, tiempos=voz.tiempos)
             informe_path.write_text(json.dumps(informe, ensure_ascii=False, indent=2, default=str), encoding="utf-8")

@@ -118,3 +118,23 @@ def test_prelocutar_respeta_tiempo_y_carga(tmp_path):
     assert inf["motivo"] == "carga alta" and inf["generadas"] == 0
     inf = rn.prelocutar([{"tipo": "destacada", "historias": [h]}], cfg, Voz(), limite_s=60, carga_maxima=None)
     assert inf["faltan"] == 0 and inf["generadas"] == len(Voz.hechas) >= 2
+
+
+def test_frases_fijas_coinciden_con_las_del_guion():
+    cfg = rn.cargar_config()
+
+    class Voz:
+        hechas = []
+
+        def tiene(self, t):
+            return False
+
+        def generar(self, t):
+            Voz.hechas.append(t)
+
+    h = rn.Historia(id=1, titulo="Corte de agua en Calilegua", oraciones=["Será el jueves."], fuente="Info Yunga",
+                    lugar="Calilegua")
+    fijas = [cfg["guion"]["cierre"], cfg["guion"]["credito_fuente"].format(fuente="Info Yunga")]
+    rn.prelocutar([{"tipo": "fijas", "frases": fijas, "historias": []}], cfg, Voz(), 60, None)
+    del_guion = rn.frases_habladas(rn.guion([h], "urgente", cfg), cfg)
+    assert all(t in del_guion for t in Voz.hechas) and len(Voz.hechas) == 2

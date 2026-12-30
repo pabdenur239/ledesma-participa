@@ -317,10 +317,11 @@ def generar_informe(db, hoy: date, snapshot: dict, db_medicion=None, directorio_
     return informe
 
 
-# Plan editorial 28/12/2026: meta de control y aspiracional (seguidores
-# combinados FB + IG) y proporción de noticias locales.
-META_CONTROL = {"fecha": "2027-01-31", "seguidores": 3000}
-META_ASPIRACIONAL = {"fecha": "2027-05-01", "seguidores": 20000}
+# Plan editorial 28/12/2026: meta de control (seguidores combinados FB + IG)
+# y proporción de noticias locales. Desde el 30/12/2026, por decisión del
+# propietario, la meta de 20.000 es SOLO de seguidores de Facebook.
+META_CONTROL = {"fecha": "2027-01-31", "seguidores": 3000, "base": "combinados"}
+META_ASPIRACIONAL = {"fecha": "2027-05-01", "seguidores": 20000, "base": "facebook"}
 REELS_SEMANALES_OBJETIVO = 7
 
 
@@ -338,7 +339,8 @@ def seguimiento_plan(db, hoy: date, facebook: dict, instagram: dict, contenidos:
     metas = {}
     for nombre, meta in (("control", META_CONTROL), ("aspiracional", META_ASPIRACIONAL)):
         semanas = _semanas_hasta(hoy, meta["fecha"])
-        faltan = meta["seguidores"] - combinados if combinados is not None else None
+        actuales = combinados if meta["base"] == "combinados" else (fb if isinstance(fb, int) else None)
+        faltan = meta["seguidores"] - actuales if actuales is not None else None
         metas[nombre] = {
             **meta,
             "faltan": faltan if faltan is not None else NO_DISPONIBLE,
@@ -387,7 +389,8 @@ def _lineas_plan(plan: Optional[dict]) -> list:
     ]
     for nombre, meta in plan["metas"].items():
         lineas.append(
-            f"- meta {nombre} {meta['seguidores']} al {meta['fecha']}: faltan {meta['faltan']}, "
+            f"- meta {nombre} {meta['seguidores']} ({'solo Facebook' if meta['base'] == 'facebook' else 'FB+IG'}) "
+            f"al {meta['fecha']}: faltan {meta['faltan']}, "
             f"necesarios por semana {meta['por_semana_necesarios']}"
         )
     lineas.append(f"- reels publicados en 7 días: {plan['reels_7d']['publicados']} (objetivo {plan['reels_7d']['objetivo']})")

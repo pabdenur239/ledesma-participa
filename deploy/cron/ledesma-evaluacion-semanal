@@ -1,0 +1,1 @@
+45 7 * * 1 ledesma cd /opt/ledesma-participa && .venv/bin/python scripts/evaluacion_semanal.py >/dev/null

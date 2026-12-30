@@ -42,7 +42,9 @@ from ..meta.identidad_visual import titular_placa
 from ..motor_editorial import ZONA_JUJUY
 from ..portal import completar_seleccion, es_informe_diario, noticias_del_portal
 from ..regla_imagenes import evaluar_imagen
+from ..relevancia import cargar_config as cargar_config_localidades
 from ..scoring_editorial import evaluar_noticia, urgente_confirmado
+from ..territorio import _localidad_provincial_concreta
 from ..videos import cargar_videos
 from .. import radios as modulo_radios
 from . import el_nino as modulo_el_nino, plantillas, tv as modulo_tv
@@ -368,7 +370,12 @@ def _enriquecer(
         "categoria_tematica": noticia.get("categoria_tematica"),
         # La localidad guardada solo vale si la clasificación vigente sigue
         # ubicando la nota en Jujuy (bug real: "Sri Lanka… Yala").
-        "localidad": noticia.get("localidad") if territorio_interno in ("local", "departamental", "provincial") else None,
+        # Apellidos, gentilicios y clubes (config: no_localidades_provinciales)
+        # sirven para clasificar, pero nunca se muestran como lugar.
+        "localidad": noticia.get("localidad")
+        if territorio_interno in ("local", "departamental", "provincial")
+        and _localidad_provincial_concreta(noticia.get("localidad"), cargar_config_localidades())
+        else None,
         "es_informe": es_informe_diario(noticia),
         "datos_informe": datos_informe_de_noticia(noticia),
         # Solo hace falta para elegir la noticia principal (últimas 72 h).

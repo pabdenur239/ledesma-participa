@@ -16,7 +16,7 @@
     "cfg": 0.5,
     "temperatura": 0.7,
     "intentos": 2,
-    "hilos": 2,
+    "hilos": 4,
     "pausa_frase_s": 0.22,
     "pausa_bloque_s": 0.4,
     "pronunciacion": {
@@ -74,7 +74,8 @@
     "apertura_s": 1.8,
     "voz_anticipo_s": 0.25,
     "cierre_extra_s": 1.6,
-    "transicion_s": 0.35
+    "transicion_s": 0.35,
+    "procesos_render": 3
   },
   "mezcla": {
     "lufs": -14,

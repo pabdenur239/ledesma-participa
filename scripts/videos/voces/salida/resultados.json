@@ -1,0 +1,89 @@
+{
+ "texto_prueba": "La Feria de Juguetes por el Día de Reyes será el martes cinco y el miércoles seis de enero. Habrá puestos en Libertador General San Martín, Calilegua, Fraile Pintado y todo el departamento Ledesma.",
+ "candidatas": {
+  "chatterbox_f01523": {
+   "motor": "Chatterbox Multilingual (MIT)",
+   "genero": "femenina",
+   "referencia": "01523",
+   "utmos_referencia": 3.572,
+   "utmos": 3.282,
+   "wer": 0.0,
+   "transcripcion": "La feria de juguetes por el día de Reyes será el martes 5 y el miércoles 6 de enero. Habrá puestos en Libertador General San Martín, Calilegua, Fraile Pintado y todo el Departamento Ledesma.",
+   "duracion_s": 12.44,
+   "segundos_calculo": 125.4
+  },
+  "chatterbox_f06136": {
+   "motor": "Chatterbox Multilingual (MIT)",
+   "genero": "femenina",
+   "referencia": "06136",
+   "utmos_referencia": 3.24,
+   "utmos": 3.278,
+   "wer": 0.059,
+   "transcripcion": "La feria de juguetes por el día de reyes será el martes 5 y el miércoles 6 de enero. Habrá puestos en Libertador General San Martín, Calilegua, Fray de Pintado y todo el departamento Ledesma.",
+   "duracion_s": 10.8,
+   "segundos_calculo": 100.6
+  },
+  "chatterbox_f02121": {
+   "motor": "Chatterbox Multilingual (MIT)",
+   "genero": "femenina",
+   "referencia": "02121",
+   "utmos_referencia": 3.218,
+   "utmos": 3.155,
+   "wer": 0.029,
+   "transcripcion": "La feria de juguetes por el día de reyes será el martes 5 y en miércoles 6 de enero. Habrá puestos en Libertador General San Martín, Calilegua, Fraile Pintado y todo el departamento Ledesma.",
+   "duracion_s": 9.84,
+   "segundos_calculo": 95.1
+  },
+  "chatterbox_m08784": {
+   "motor": "Chatterbox Multilingual (MIT)",
+   "genero": "masculina",
+   "referencia": "08784",
+   "utmos_referencia": 3.74,
+   "utmos": 3.316,
+   "wer": 0.088,
+   "transcripcion": "La feria de juguetes por el día de reyes será el martes 5 y el miércoles 6 de enero. Habrá puestos el Libertador General San Martín, Calilegua, Frele Pintado y todo el Departamento Lelezma.",
+   "duracion_s": 11.64,
+   "segundos_calculo": 108.9
+  },
+  "chatterbox_m06136": {
+   "motor": "Chatterbox Multilingual (MIT)",
+   "genero": "masculina",
+   "referencia": "06136",
+   "utmos_referencia": 3.187,
+   "utmos": 3.256,
+   "wer": 0.059,
+   "transcripcion": "La feria de juguetes por el día de hervellez será el martes 5 y el miércoles 6 de enero. Habrá puestos en Libertador General San Martín, Calilegua, Fraile Pintado y todo el Departamento Lerezma.",
+   "duracion_s": 11.6,
+   "segundos_calculo": 108.2
+  },
+  "chatterbox_m09697": {
+   "motor": "Chatterbox Multilingual (MIT)",
+   "genero": "masculina",
+   "referencia": "09697",
+   "utmos_referencia": 3.167,
+   "utmos": 3.076,
+   "wer": 0.088,
+   "transcripcion": "La feria de juguetes por el día de reyes será el martes 5 y el miércoles 6 de enero. Habrá puestos en Libertador General San Martín, Cali Legua, Fraile Pintado y todo el Departamento Levesma.",
+   "duracion_s": 11.4,
+   "segundos_calculo": 106.4
+  },
+  "kokoro_ef_dora": {
+   "motor": "kokoro_ef_dora",
+   "utmos": 2.627,
+   "wer": 0.0,
+   "transcripcion": "La feria de juguetes por el Día de Reyes será el martes 5 y el miércoles 6 de enero. Habrá puestos en Libertador General, San Martín, Calilegua, fraile pintado y todo el Departamento Ledesma."
+  },
+  "piper_es_AR_daniela": {
+   "motor": "piper_es_AR_daniela",
+   "utmos": 2.591,
+   "wer": 0.147,
+   "transcripcion": "La feria de juguetes por el día de reyes será el martes 5 y el miécole 6 de enero. Ahora puestos en Libertador General San Matín, Caligua, fraile pintado y todo el departamento lidesma."
+  }
+ },
+ "inicio": 1798599868.7904365,
+ "mejores": {
+  "femenina": "chatterbox_f01523",
+  "masculina": "chatterbox_m06136"
+ },
+ "fin": 1798602183.8471043
+}

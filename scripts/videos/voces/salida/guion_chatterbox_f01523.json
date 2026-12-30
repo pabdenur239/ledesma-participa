@@ -1,0 +1,341 @@
+{
+ "voz": "chatterbox_f01523",
+ "sr": 24000,
+ "frases": [
+  {
+   "texto": "La Feria de Juguetes por el Día de Reyes será el martes 5 y el miércoles 6 de enero.",
+   "hablado": "La Feria de Juguetes por el Día de Reyes será el martes cinco y el miércoles seis de enero.",
+   "wav": "guion_chatterbox_f01523_0.wav",
+   "transcripcion": "La feria de juguetes por el día de Reyes será el martes 5 y el miércoles 6 de enero.",
+   "palabras": [
+    [
+     "La",
+     0.0,
+     0.2
+    ],
+    [
+     "feria",
+     0.2,
+     0.5
+    ],
+    [
+     "de",
+     0.5,
+     0.58
+    ],
+    [
+     "juguetes",
+     0.58,
+     1.1
+    ],
+    [
+     "por",
+     1.1,
+     1.32
+    ],
+    [
+     "el",
+     1.32,
+     1.42
+    ],
+    [
+     "día",
+     1.42,
+     1.54
+    ],
+    [
+     "de",
+     1.54,
+     1.66
+    ],
+    [
+     "Reyes",
+     1.66,
+     1.98
+    ],
+    [
+     "será",
+     1.98,
+     2.46
+    ],
+    [
+     "el",
+     2.46,
+     2.6
+    ],
+    [
+     "martes",
+     2.6,
+     2.94
+    ],
+    [
+     "5",
+     2.94,
+     3.3
+    ],
+    [
+     "y",
+     3.3,
+     3.62
+    ],
+    [
+     "el",
+     3.62,
+     3.72
+    ],
+    [
+     "miércoles",
+     3.72,
+     4.14
+    ],
+    [
+     "6",
+     4.14,
+     4.5
+    ],
+    [
+     "de",
+     4.5,
+     4.7
+    ],
+    [
+     "enero.",
+     4.7,
+     4.96
+    ]
+   ],
+   "wer": 0.0,
+   "utmos": 3.588
+  },
+  {
+   "texto": "Va a ser en la avenida Wollmann, en Libertador General San Martín.",
+   "hablado": "Va a ser en la avenida Uólman, en Libertador General San Martín.",
+   "wav": "guion_chatterbox_f01523_1.wav",
+   "transcripcion": "Va a ser en la Avenida Wallman, en Libertador General San Martín.",
+   "palabras": [
+    [
+     "Va",
+     0.0,
+     0.3
+    ],
+    [
+     "a",
+     0.3,
+     0.42
+    ],
+    [
+     "ser",
+     0.42,
+     0.64
+    ],
+    [
+     "en",
+     0.64,
+     0.9
+    ],
+    [
+     "la",
+     0.9,
+     1.02
+    ],
+    [
+     "Avenida",
+     1.02,
+     1.42
+    ],
+    [
+     "Wallman,",
+     1.42,
+     1.92
+    ],
+    [
+     "en",
+     2.3,
+     2.36
+    ],
+    [
+     "Libertador",
+     2.36,
+     2.88
+    ],
+    [
+     "General",
+     2.88,
+     3.22
+    ],
+    [
+     "San",
+     3.22,
+     3.5
+    ],
+    [
+     "Martín.",
+     3.5,
+     3.96
+    ]
+   ],
+   "wer": 0.083,
+   "utmos": 3.496
+  },
+  {
+   "texto": "La Municipalidad dispuso cerca de 150 puestos, una cantidad similar a la de la edición anterior.",
+   "hablado": "La Municipalidad dispuso cerca de ciento cincuenta puestos, una cantidad similar a la de la edición anterior.",
+   "wav": "guion_chatterbox_f01523_2.wav",
+   "transcripcion": "La municipalidad dispuso cerca de 150 puestos, una cantidad similar a la de la edición anterior.",
+   "palabras": [
+    [
+     "La",
+     0.0,
+     0.18
+    ],
+    [
+     "municipalidad",
+     0.18,
+     0.96
+    ],
+    [
+     "dispuso",
+     0.96,
+     1.5
+    ],
+    [
+     "cerca",
+     1.5,
+     1.72
+    ],
+    [
+     "de",
+     1.72,
+     1.94
+    ],
+    [
+     "150",
+     1.94,
+     2.6
+    ],
+    [
+     "puestos,",
+     2.6,
+     3.48
+    ],
+    [
+     "una",
+     3.66,
+     3.78
+    ],
+    [
+     "cantidad",
+     3.78,
+     4.14
+    ],
+    [
+     "similar",
+     4.14,
+     4.68
+    ],
+    [
+     "a",
+     4.68,
+     5.02
+    ],
+    [
+     "la",
+     5.02,
+     5.12
+    ],
+    [
+     "de",
+     5.12,
+     5.24
+    ],
+    [
+     "la",
+     5.24,
+     5.32
+    ],
+    [
+     "edición",
+     5.32,
+     5.62
+    ],
+    [
+     "anterior.",
+     5.62,
+     5.98
+    ]
+   ],
+   "wer": 0.0,
+   "utmos": 3.809
+  },
+  {
+   "texto": "Información de Canal 6 Libertador.",
+   "hablado": "Información de Canal seis Libertador.",
+   "wav": "guion_chatterbox_f01523_3.wav",
+   "transcripcion": "Información de canal 6 Libertador.",
+   "palabras": [
+    [
+     "Información",
+     0.0,
+     0.68
+    ],
+    [
+     "de",
+     0.68,
+     0.82
+    ],
+    [
+     "canal",
+     0.82,
+     1.14
+    ],
+    [
+     "6",
+     1.14,
+     1.56
+    ],
+    [
+     "Libertador.",
+     1.56,
+     2.22
+    ]
+   ],
+   "wer": 0.0,
+   "utmos": 3.706
+  },
+  {
+   "texto": "Seguí informado con Ledesma Participa.",
+   "hablado": "Seguí informado con Ledesma Participa.",
+   "wav": "guion_chatterbox_f01523_4.wav",
+   "transcripcion": "Seguí informado con Ledesma Participa.",
+   "palabras": [
+    [
+     "Seguí",
+     0.0,
+     0.44
+    ],
+    [
+     "informado",
+     0.44,
+     1.1
+    ],
+    [
+     "con",
+     1.1,
+     1.32
+    ],
+    [
+     "Ledesma",
+     1.32,
+     1.78
+    ],
+    [
+     "Participa.",
+     1.78,
+     2.48
+    ]
+   ],
+   "wer": 0.0,
+   "utmos": 3.731
+  }
+ ]
+}

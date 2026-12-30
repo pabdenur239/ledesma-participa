@@ -85,5 +85,37 @@ def producir(historias: list, tipo: str, salida: Path, fecha_legible: str,
     return informe
 
 
+def prelocutar(guiones: list, limite_s: int, carga_maxima: float, cfg_path: Path = CONFIG_PATH,
+               ejecutar=None) -> dict:
+    """Prepara por adelantado la voz de guiones candidatos (sin video ni publicación).
+    guiones: [{"tipo", "historias": [dicts como en producir]}]. Nunca lanza: devuelve el informe."""
+    entorno = _entorno(cfg_path)
+    if ejecutar is None and not entorno["python"].is_file():
+        return {"aprobado": False, "motivo": "falta el entorno de voz"}
+    with tempfile.TemporaryDirectory(prefix="reel_voz_") as tmp:
+        pedido = Path(tmp) / "pedido.json"
+        informe_path = Path(tmp) / "informe.json"
+        pedido.write_text(json.dumps({"modo": "prelocutar", "guiones": guiones, "limite_s": limite_s,
+                                      "carga_maxima": carga_maxima}, ensure_ascii=False, default=str),
+                          encoding="utf-8")
+        cmd = ["nice", "-n", str(entorno["nice"]), "ionice", "-c3", str(entorno["python"]), str(SCRIPT),
+               str(pedido), str(informe_path)]
+        hilos = str(entorno["hilos"])
+        env = {**os.environ, "OMP_NUM_THREADS": hilos, "MKL_NUM_THREADS": hilos, "TOKENIZERS_PARALLELISM": "false",
+               "HF_HUB_OFFLINE": "1"}
+        try:
+            if ejecutar is not None:
+                ejecutar(cmd, pedido, informe_path)
+            else:
+                subprocess.run(cmd, cwd=str(RAIZ), env=env, capture_output=True, text=True,
+                               timeout=int(limite_s) + 240)
+        except (subprocess.TimeoutExpired, OSError) as error:
+            return {"aprobado": False, "motivo": f"{type(error).__name__}"}
+        try:
+            return json.loads(informe_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {"aprobado": False, "motivo": "sin informe"}
+
+
 def credito_musica(informe: Optional[dict]) -> str:
     return ((informe or {}).get("tratamiento") or {}).get("credito_musica") or ""

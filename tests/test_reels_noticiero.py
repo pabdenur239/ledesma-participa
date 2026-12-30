@@ -75,3 +75,46 @@ def test_datos_clave_salen_del_texto():
     assert "5 y 6 de enero" in textos
     assert "Avenida Wollmann" in textos
     assert "≈ 150 puestos" in textos
+
+
+def test_voz_guardada_se_genera_una_vez_y_se_invalida_si_cambia_el_texto(tmp_path):
+    import numpy as np
+
+    cfg = rn.cargar_config()
+
+    class Motor:
+        sr = 24000
+        llamadas = 0
+
+        def crudo(self, texto, velocidad):
+            Motor.llamadas += 1
+            return 1.0, np.zeros(2400, dtype=np.float32) + 0.1, [(w, i * 0.02, i * 0.02 + 0.02)
+                                                                for i, w in enumerate(texto.split())]
+
+    voz = rn.VozGuardada(cfg, carpeta=tmp_path, crear=Motor)
+    x, tiempos = voz.sintetizar("Corte de agua en Calilegua.", 1.0)
+    assert Motor.llamadas == 1 and len(x) == 2400 and len(tiempos) == 5
+    otra = rn.VozGuardada(cfg, carpeta=tmp_path, crear=lambda: (_ for _ in ()).throw(AssertionError("motor")))
+    otra.sintetizar("Corte de agua en Calilegua.", 1.0)  # guardada: no carga el motor
+    assert otra.estado["guardadas_usadas"] == 1
+    assert voz.clave("Corte de agua en Calilegua.") != voz.clave("Corte de luz en Calilegua.")  # nota corregida
+
+
+def test_prelocutar_respeta_tiempo_y_carga(tmp_path):
+    cfg = rn.cargar_config()
+
+    class Voz:
+        hechas = []
+
+        def tiene(self, t):
+            return False
+
+        def generar(self, t):
+            Voz.hechas.append(t)
+
+    h = rn.Historia(id=1, titulo="Corte de agua en Calilegua", oraciones=["Será el jueves."], fuente="Info Yunga",
+                    lugar="Calilegua")
+    inf = rn.prelocutar([{"tipo": "destacada", "historias": [h]}], cfg, Voz(), limite_s=60, carga_maxima=-1)
+    assert inf["motivo"] == "carga alta" and inf["generadas"] == 0
+    inf = rn.prelocutar([{"tipo": "destacada", "historias": [h]}], cfg, Voz(), limite_s=60, carga_maxima=None)
+    assert inf["faltan"] == 0 and inf["generadas"] == len(Voz.hechas) >= 2

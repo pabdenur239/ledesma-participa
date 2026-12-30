@@ -6,6 +6,9 @@ nada: deja el MP4 y escribe el informe en JSON.
 
     .venv-voz/bin/python scripts/videos/producir_reel.py <pedido.json> <informe.json>
 
+Con "modo": "prelocutar" y "guiones": [{tipo, historias}] solo prepara la voz de esas
+notas (de a una frase, con tope de tiempo y de carga) y no produce video.
+
 pedido.json: {"tipo": "urgente|destacada|resumen", "salida": "...mp4",
               "fecha_legible": "dd/mm/aaaa", "historias": [{id, titulo, oraciones,
               fuente, lugar, territorio, categoria, urgente, foto, fecha}]}
@@ -19,10 +22,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from motor_noticias.reels_noticiero import (  # noqa: E402
-    ErrorReel, Historia, cargar_config, cargar_material, producir_reel)
+    ErrorReel, Historia, VozGuardada, cargar_config, cargar_material, prelocutar, producir_reel)
 
 
-def historias_de(pedido: dict, cfg: dict) -> list:
+def historias_de(pedido: dict, cfg: dict, con_material: bool = True) -> list:
     salida = []
     for h in pedido["historias"]:
         foto = Path(h["foto"]) if h.get("foto") else None
@@ -32,7 +35,8 @@ def historias_de(pedido: dict, cfg: dict) -> list:
             territorio=h.get("territorio") or "local", categoria=h.get("categoria"),
             urgente=bool(h.get("urgente")), foto=foto if foto and foto.is_file() else None,
             fecha=h.get("fecha") or pedido.get("fecha_legible", ""),
-            material=cargar_material(int(h["id"]), h.get("fecha") or pedido.get("fecha_legible", ""), cfg)))
+            material=cargar_material(int(h["id"]), h.get("fecha") or pedido.get("fecha_legible", ""), cfg)
+            if con_material else []))
     return salida
 
 
@@ -41,6 +45,16 @@ def main(ruta_pedido: str, ruta_informe: str) -> int:
     informe_path = Path(ruta_informe)
     try:
         cfg = cargar_config()
+        if pedido.get("modo") == "prelocutar":
+            # voz por adelantado para notas candidatas a Reel: no produce video ni publica
+            voz = VozGuardada(cfg)
+            voz.limpiar(float(cfg["voz"].get("guardado_dias", 3)))
+            pedidos = [{"tipo": g["tipo"], "historias": historias_de(g, cfg, con_material=False)}
+                       for g in pedido["guiones"]]
+            informe = prelocutar(pedidos, cfg, voz, float(pedido.get("limite_s", 420)), pedido.get("carga_maxima"))
+            informe.update(aprobado=True, tiempos=voz.tiempos)
+            informe_path.write_text(json.dumps(informe, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
+            return 0
         informe = producir_reel(historias_de(pedido, cfg), pedido["tipo"], Path(pedido["salida"]),
                                 pedido["fecha_legible"], cfg=cfg)
         informe["aprobado"] = True

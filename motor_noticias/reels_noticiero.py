@@ -709,7 +709,8 @@ class VozChatterbox:
         for capa in getattr(self.modelo.t3.tfmr, "layers", []):
             capa.self_attn._forward_hooks.clear()
 
-    def sintetizar(self, texto: str, velocidad: float):
+    def crudo(self, texto: str, velocidad: float):
+        """-> (aciertos, audio, palabras reconocidas) del mejor intento."""
         import time
 
         import torch
@@ -739,8 +740,128 @@ class VozChatterbox:
                 mejor = (aciertos, x, rec)
             if aciertos >= minimo:
                 break
-        _, x, rec = mejor
+        return mejor
+
+    def sintetizar(self, texto: str, velocidad: float):
+        _, x, rec = self.crudo(texto, velocidad)
         return x, alinear_palabras(texto.split(), rec, len(x) / self.sr)
+
+
+VERSION_VOZ_GUARDADA = 1
+
+
+class VozGuardada:
+    """Locución preparada por adelantado (30/12/2026). Cada frase se genera UNA vez con
+    el motor aprobado (Chatterbox, misma voz y mismos ajustes) y se guarda: audio exacto
+    y palabras reconocidas para los subtítulos. La clave es el texto hablado más los
+    ajustes de la voz, así que si la nota se corrige el texto cambia y el audio viejo no
+    se usa nunca. El motor se carga solo si falta alguna frase."""
+
+    def __init__(self, cfg: dict, carpeta: Optional[Path] = None, crear=None):
+        self.cfg = cfg
+        v = cfg["voz"]
+        d = Path(carpeta or v.get("guardado", "data/reels_voz"))
+        self.dir = d if d.is_absolute() else RAIZ / d
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.sr = int(v.get("sr", 24000))
+        self.nombre = v["nombre"]
+        self._crear = crear or (lambda: VozChatterbox(cfg))
+        self._motor = None
+        self.estado = {"guardadas_usadas": 0, "generadas": 0}
+
+    def clave(self, texto: str) -> str:
+        v = self.cfg["voz"]
+        datos = {"texto": texto, "version": VERSION_VOZ_GUARDADA, "motor": v.get("motor"),
+                 "referencia": Path(v["referencia"]).name, "expresividad": v.get("expresividad"),
+                 "cfg": v.get("cfg"), "temperatura": v.get("temperatura"), "intentos": v.get("intentos"),
+                 "aciertos_minimos": v.get("aciertos_minimos"), "cuantizar_t3": v.get("cuantizar_t3"),
+                 "sr": self.sr}
+        return hashlib.sha256(json.dumps(datos, sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:32]
+
+    def _rutas(self, texto: str):
+        k = self.clave(texto)
+        return self.dir / f"{k}.npy", self.dir / f"{k}.json"
+
+    def tiene(self, texto: str) -> bool:
+        a, j = self._rutas(texto)
+        return a.is_file() and j.is_file()
+
+    @property
+    def tiempos(self) -> dict:
+        t = dict(getattr(self._motor, "tiempos", None) or {})
+        t.update(self.estado)
+        return t
+
+    def generar(self, texto: str) -> None:
+        if self.tiene(texto):
+            return
+        if self._motor is None:
+            self._motor = self._crear()
+            if int(self._motor.sr) != self.sr:
+                raise ErrorReel(f"Frecuencia de la voz inesperada: {self._motor.sr}")
+        aciertos, x, rec = self._motor.crudo(texto, 1.0)
+        a, j = self._rutas(texto)
+        tmp = a.with_suffix(".tmp.npy")
+        np.save(tmp, np.asarray(x, dtype=np.float32))
+        tmp.replace(a)
+        j.write_text(json.dumps({"texto": texto, "aciertos": round(float(aciertos), 3),
+                                 "palabras": [[w, float(i), float(f)] for w, i, f in rec]}, ensure_ascii=False),
+                     encoding="utf-8")
+        self.estado["generadas"] += 1
+
+    def sintetizar(self, texto: str, velocidad: float):
+        if not self.tiene(texto):
+            self.generar(texto)
+        else:
+            self.estado["guardadas_usadas"] += 1
+        a, j = self._rutas(texto)
+        x = np.load(a)
+        rec = [tuple(p) for p in json.loads(j.read_text(encoding="utf-8"))["palabras"]]
+        return x, alinear_palabras(texto.split(), rec, len(x) / self.sr)
+
+    def limpiar(self, dias: float = 3.0) -> int:
+        import time
+
+        limite = time.time() - dias * 86400
+        borrados = 0
+        for f in self.dir.glob("*.*"):
+            if f.stat().st_mtime < limite:
+                f.unlink(missing_ok=True)
+                borrados += 1
+        return borrados
+
+
+def frases_habladas(bloques: List[dict], cfg: dict) -> List[str]:
+    """Textos exactos que se le piden a la voz para un guion (los mismos que usa locucion)."""
+    pron = cfg["voz"].get("pronunciacion", {})
+    return [" ".join(a_voz(w, pron) for w in frase.split()) for b in bloques for frase in b["frases"]]
+
+
+def prelocutar(pedidos: List[dict], cfg: dict, voz: "VozGuardada", limite_s: float = 420.0,
+               carga_maxima: Optional[float] = None) -> dict:
+    """Genera por adelantado las frases que faltan de los guiones pedidos, de a una, hasta
+    agotar el tiempo o si la carga del servidor sube. pedidos: [{"tipo", "historias": [Historia]}]."""
+    import os
+    import time
+
+    inicio = time.time()
+    pendientes = []
+    for p in pedidos:
+        for t in frases_habladas(guion(p["historias"], p["tipo"], cfg), cfg):
+            if t not in pendientes and not voz.tiene(t):
+                pendientes.append(t)
+    hechas, motivo = 0, "completo"
+    for t in pendientes:
+        if time.time() - inicio > limite_s:
+            motivo = "tiempo"
+            break
+        if carga_maxima is not None and hasattr(os, "getloadavg") and os.getloadavg()[0] > carga_maxima:
+            motivo = "carga alta"
+            break
+        voz.generar(t)
+        hechas += 1
+    return {"pendientes": len(pendientes), "generadas": hechas, "faltan": len(pendientes) - hechas,
+            "motivo": motivo, "segundos": round(time.time() - inicio, 1)}
 
 
 class VozArchivos:
@@ -1675,7 +1796,7 @@ def producir_reel(historias: Sequence[Historia], tipo: str, salida: Path, fecha_
     with tempfile.TemporaryDirectory() as tmp:
         carpeta = Path(tmp)
         if voz is None and cfg["voz"].get("motor", "kokoro") == "chatterbox":
-            voz = VozChatterbox(cfg)
+            voz = VozGuardada(cfg) if cfg["voz"].get("guardado") else VozChatterbox(cfg)
         loc = locucion(bloques, cfg, carpeta, voz=voz)
         t_voz = time.time()
         inicio_voz = cfg["video"]["apertura_s"] - cfg["video"]["voz_anticipo_s"]

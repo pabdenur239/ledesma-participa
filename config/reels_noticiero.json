@@ -44,7 +44,10 @@
     "silencio_interno_max_s": 0.35,
     "silencio_interno_s": 0.28,
     "cuantizar_t3": true,
-    "aciertos_minimos": 0.85
+    "aciertos_minimos": 0.85,
+    "guardado": "data/reels_voz",
+    "guardado_dias": 3,
+    "sr": 24000
   },
   "guion": {
     "max_palabras": {

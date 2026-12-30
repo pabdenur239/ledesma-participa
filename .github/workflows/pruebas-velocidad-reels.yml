@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tipo: [destacada]
+        tipo: [destacada, resumen]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -45,7 +45,7 @@ jobs:
           V=scripts/videos/velocidad
           if [ "${{ matrix.tipo }}" = destacada ]; then N="$V/190559.json"; else N="$V/189125.json $V/188761.json $V/188913.json $V/189455.json"; fi
           # todas las variantes en la MISMA máquina, una después de otra, para compararlas bien
-          for VAR in nuevo_085 int8_085 int8_085_sdpa int8_085_sdpa_s3q; do
+          for VAR in int8_085_s3q int8_085_s3q_bloque nuevo_085_bloque; do
             nice -n 19 python $V/medir.py $VAR ${{ matrix.tipo }} salida $N || true
           done
           lscpu | head -20 > salida/cpu_${{ matrix.tipo }}.txt

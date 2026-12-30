@@ -731,11 +731,95 @@ class VozChatterbox:
         for capa in getattr(self.modelo.t3.tfmr, "layers", []):
             capa.self_attn._forward_hooks.clear()
 
+    # ---- producción en bloque: el texto a voz va frase por frase (igual que antes), pero
+    # la conversión a sonido se hace una sola vez para todas las frases, porque cada
+    # llamada repite el análisis de 10 s de la voz de referencia.
+    def _tokens(self, texto: str, semilla: int):
+        import time
+
+        import torch
+        import torch.nn.functional as F
+        from chatterbox.mtl_tts import drop_invalid_tokens, punc_norm
+
+        m = self.modelo
+        torch.manual_seed(semilla)
+        t0 = time.time()
+        tt = m.tokenizer.text_to_tokens(punc_norm(texto), language_id="es").to(m.device)
+        tt = torch.cat([tt, tt], dim=0)  # dos secuencias para la guía (CFG), como Chatterbox
+        tt = F.pad(F.pad(tt, (1, 0), value=m.t3.hp.start_text_token), (0, 1), value=m.t3.hp.stop_text_token)
+        try:
+            with torch.inference_mode():
+                st = m.t3.inference(t3_cond=m.conds.t3, text_tokens=tt, max_new_tokens=1000,
+                                    temperature=self.cfg.get("temperatura", 0.7), cfg_weight=self.cfg.get("cfg", 0.5),
+                                    repetition_penalty=2.0, min_p=0.05, top_p=1.0)
+                st = drop_invalid_tokens(st[0]).to(m.device)
+        finally:
+            self._limpiar_ganchos()
+        self.tiempos["voz_s"] += time.time() - t0
+        return st
+
+    def _sonido(self, lista_tokens: list) -> list:
+        """Convierte en sonido varias frases juntas y devuelve el audio de cada una."""
+        import time
+
+        import torch
+
+        m = self.modelo
+        t0 = time.time()
+        todos = torch.cat([t.reshape(-1) for t in lista_tokens])
+        with torch.inference_mode():
+            wav, _ = m.s3gen.inference(speech_tokens=todos, ref_dict=m.conds.gen)
+        x = wav.squeeze(0).detach().cpu().numpy()
+        x = np.asarray(m.watermarker.apply_watermark(x, sample_rate=m.sr), dtype=np.float32)
+        por_token = len(x) / max(1, len(todos))
+        cortes = np.rint(np.cumsum([0] + [len(t.reshape(-1)) for t in lista_tokens]) * por_token).astype(int)
+        cortes[-1] = len(x)
+        self.tiempos["voz_s"] += time.time() - t0
+        return [x[a:b].copy() for a, b in zip(cortes[:-1], cortes[1:])]
+
+    def _revisar(self, texto: str, x: np.ndarray):
+        import time
+
+        t0 = time.time()
+        rec = _Alineador.palabras(x, self.sr)
+        self.tiempos["alineacion_s"] += time.time() - t0
+        tokens_rec = {_norm_token(w) for w, _, _ in rec}
+        palabras = texto.split()
+        return sum(1 for w in palabras if _norm_token(w) in tokens_rec) / max(1, len(palabras)), rec
+
+    def preparar(self, textos: List[str]) -> None:
+        if not self.cfg.get("sonido_en_bloque"):
+            return
+        unicos = list(dict.fromkeys(textos))
+        tokens = [self._tokens(t, 1000) for t in unicos]
+        self.tiempos["intentos"] += len(unicos)
+        audios = self._sonido(tokens)
+        minimo = float(self.cfg.get("aciertos_minimos", 0.95))
+        self._listos = {}
+        a_repetir = []
+        for t, x in zip(unicos, audios):
+            aciertos, rec = self._revisar(t, x)
+            self._listos[t] = (aciertos, x, rec)
+            if aciertos < minimo and int(self.cfg.get("intentos", 2)) > 1:
+                a_repetir.append(t)
+        if a_repetir:  # segundo intento solo de las frases que se entendieron mal, también en bloque
+            tokens = [self._tokens(t, 1001) for t in a_repetir]
+            self.tiempos["intentos"] += len(a_repetir)
+            for t, x in zip(a_repetir, self._sonido(tokens)):
+                aciertos, rec = self._revisar(t, x)
+                if aciertos > self._listos[t][0]:
+                    self._listos[t] = (aciertos, x, rec)
+
     def sintetizar(self, texto: str, velocidad: float):
         import time
 
         import torch
 
+        listo = getattr(self, "_listos", {}).get(texto)
+        if listo is not None:
+            self.tiempos["frases"] += 1
+            _, x, rec = listo
+            return x, alinear_palabras(texto.split(), rec, len(x) / self.sr)
         mejor = None
         minimo = float(self.cfg.get("aciertos_minimos", 0.95))
         self.tiempos["frases"] += 1
@@ -870,6 +954,8 @@ def locucion(bloques: List[dict], cfg: dict, carpeta: Path, voz=None) -> Locucio
     t = 0.0
     sr_ref = None
     exactas = proporcionales = 0
+    if hasattr(voz, "preparar"):
+        voz.preparar([" ".join(a_voz(w, pron) for w in frase.split()) for b in bloques for frase in b["frases"]])
     for bi, bloque in enumerate(bloques):
         inicio_bloque = t
         for fi, frase in enumerate(bloque["frases"]):

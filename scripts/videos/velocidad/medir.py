@@ -63,6 +63,7 @@ def main():
         cfg["voz"]["cuantizar_t3"] = "int8" in variante
         cfg["voz"]["atencion_rapida"] = "sdpa" in variante
         cfg["voz"]["cuantizar_s3gen"] = "s3q" in variante
+        cfg["voz"]["sonido_en_bloque"] = "bloque" in variante
         if "085" in variante:
             cfg["voz"]["aciertos_minimos"] = 0.85
     frases = []
@@ -81,12 +82,23 @@ def main():
                 perfil[clave] += time.time() - t
         setattr(obj, nombre, envuelta)
 
-    def espia(self, texto, velocidad):
+    def instalar(self):
         if not getattr(self, "_cronometrado", False):
             cronometrar(self.modelo.t3, "inference", "t3_s")
             cronometrar(self.modelo.s3gen, "inference", "s3gen_s")
             cronometrar(self.modelo.watermarker, "apply_watermark", "marca_s")
             self._cronometrado = True
+
+    if hasattr(rn.VozChatterbox, "preparar"):
+        prep_original = rn.VozChatterbox.preparar
+
+        def prep(self, textos):
+            instalar(self)
+            return prep_original(self, textos)
+        rn.VozChatterbox.preparar = prep
+
+    def espia(self, texto, velocidad):
+        instalar(self)
         x, tiempos = original(self, texto, velocidad)
         frases.append((texto, x.copy(), self.sr))
         return x, tiempos

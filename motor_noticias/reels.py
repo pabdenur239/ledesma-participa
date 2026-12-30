@@ -249,19 +249,13 @@ def foto_de(n: dict, db: Database) -> Optional[Path]:
 
 # ---------------------------------------------------------------- video
 
-def armar(db: Database, tipo: str, noticias: list, salida: Path, fecha_legible: str) -> list:
-    """Genera y verifica el Reel con el formato de noticiero aprobado por el propietario
-    el 30/12/2026 (locución argentina, cortina institucional, subtítulos sincronizados,
-    fotos y videos reales con permiso; gráficos cuando no hay material). Reemplaza al
-    generador anterior sin audio. Devuelve las noticias incluidas (las que no pasan el
-    control quedan fuera)."""
-    from . import reels_formato
-
+def _pedido(db: Database, tipo: str, noticias: list, fecha_legible: str, con_foto: bool = True) -> tuple:
+    """Datos de cada nota para el formato aprobado (los mismos al preparar la voz y al producir)."""
     pedido, candidatas = [], []
     for n in noticias:
         try:
             h = datos_historia(n)
-            foto = None if h["sin_foto"] else foto_de(n, db)
+            foto = None if (h["sin_foto"] or not con_foto) else foto_de(n, db)
         except Exception as error:
             logger.warning("Reel %s: nota #%s fuera (%s).", tipo, n["id"], error)
             continue
@@ -273,6 +267,18 @@ def armar(db: Database, tipo: str, noticias: list, salida: Path, fecha_legible: 
                        "categoria": _categoria(n), "urgente": tipo == "urgente",
                        "foto": str(foto) if foto else None, "fecha": fecha})
         candidatas.append(n)
+    return pedido, candidatas
+
+
+def armar(db: Database, tipo: str, noticias: list, salida: Path, fecha_legible: str) -> list:
+    """Genera y verifica el Reel con el formato de noticiero aprobado por el propietario
+    el 30/12/2026 (locución argentina, cortina institucional, subtítulos sincronizados,
+    fotos y videos reales con permiso; gráficos cuando no hay material). Reemplaza al
+    generador anterior sin audio. Devuelve las noticias incluidas (las que no pasan el
+    control quedan fuera)."""
+    from . import reels_formato
+
+    pedido, candidatas = _pedido(db, tipo, noticias, fecha_legible)
     if not pedido:
         raise ValueError("Ninguna noticia pasó el control de texto.")
     informe = reels_formato.producir(pedido, tipo, salida, fecha_legible)
@@ -402,6 +408,68 @@ def planificar(db: Database, ahora: datetime, registro: list, config: dict, dire
     return None
 
 
+def candidatas_a_reel(db: Database, ahora: datetime, registro: list, config: dict) -> list:
+    """[(tipo, [notas])] que probablemente salgan como Reel hoy: la destacada del mediodía
+    (antes de esa franja) y el resumen de las 19:30 tal como se armaría ahora. Solo notas
+    locales o importantes que ya pasaron los controles; nada sensible."""
+    noticias = publicadas(db, ahora)
+    hoy, hora = ahora.strftime("%Y-%m-%d"), ahora.strftime("%H:%M")
+    hechos = {r["tipo"] for r in registro if r.get("fecha") == hoy}
+    salida = []
+    d, r = config["destacada"], config["resumen"]
+    if d["habilitado"] and hora <= d["hasta"] and "destacada" not in hechos:
+        n = elegir_destacada(noticias, registro, ahora)
+        if n:
+            salida.append(("destacada", [n]))
+    if r["habilitado"] and hora <= r["hasta"] and "resumen" not in hechos:
+        lista = elegir_resumen(noticias, registro, ahora, r["maximo_noticias"])
+        if lista:
+            salida.append(("resumen", lista))
+    return salida
+
+
+def prelocutar(db: Database, ahora: datetime, registro: list, config: dict, directorio: Path) -> str:
+    """En los ratos libres, prepara la voz de los Reels candidatos para que a la hora de
+    publicar solo falte armar el video. NEXORA tiene prioridad: corre con nice 19 e
+    ionice, de a una frase, con tope de tiempo, y no arranca o se corta si la carga del
+    servidor sube. Si una nota se corrige, su texto cambia y la voz se prepara de nuevo."""
+    import os
+
+    p = config.get("prelocucion") or {}
+    if not p.get("habilitado"):
+        return "nada"
+    hora = ahora.strftime("%H:%M")
+    if not (p.get("desde", "07:00") <= hora <= p.get("hasta", "21:30")):
+        return "nada"
+    nucleos = os.cpu_count() or 2
+    carga = os.getloadavg()[0] if hasattr(os, "getloadavg") else 0.0
+    if carga > nucleos * float(p.get("carga_inicio", 0.5)):
+        return "nada (carga alta: no se prepara voz)"
+    from . import reels_formato
+
+    guiones = []
+    fecha_legible = ahora.strftime("%d/%m/%Y")
+    for tipo, notas in candidatas_a_reel(db, ahora, registro, config):
+        pedido, _ = _pedido(db, tipo, notas, fecha_legible, con_foto=False)
+        if pedido:
+            guiones.append({"tipo": tipo, "historias": pedido, "fecha_legible": fecha_legible})
+    if not guiones:
+        return "nada"
+    informe = reels_formato.prelocutar(guiones, int(p.get("limite_s", 300)),
+                                       float(p.get("carga_fin", 0.5)) * nucleos + reels_formato._entorno()["hilos"])
+    estado = {"cuando": ahora.isoformat(), "guiones": [(g["tipo"], [h["id"] for h in g["historias"]]) for g in guiones],
+              **{k: informe.get(k) for k in ("pendientes", "generadas", "faltan", "motivo", "segundos", "aprobado")}}
+    try:
+        (Path(directorio) / "prelocucion.json").write_text(json.dumps(estado, ensure_ascii=False, indent=1),
+                                                          encoding="utf-8")
+    except OSError:
+        pass
+    if informe.get("generadas"):
+        logger.info("Voz preparada: %s frases (faltan %s, %s).", informe.get("generadas"), informe.get("faltan"),
+                    informe.get("motivo"))
+    return f"nada (voz preparada: {informe.get('generadas', 0)} frases, faltan {informe.get('faltan', '?')})"
+
+
 def ciclo(db: Database, cliente=None, ahora: Optional[datetime] = None, config: Optional[dict] = None,
           directorio: Optional[Path] = None) -> str:
     config = config or cargar_config()
@@ -434,7 +502,7 @@ def ciclo(db: Database, cliente=None, ahora: Optional[datetime] = None, config: 
     plan = planificar(db, ahora, registro, config, directorio)
     _guardar(ruta_registro, registro)
     if plan is None:
-        return "nada"
+        return prelocutar(db, ahora, registro, config, directorio)
     tipo, noticias = plan
     salida = directorio / f"reel_{tipo}_{hoy}_{noticias[0]['id']}.mp4"
     fecha_legible = ahora.strftime("%d/%m/%Y")

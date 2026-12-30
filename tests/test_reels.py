@@ -91,3 +91,10 @@ def test_no_reenvia_lo_enviado_ni_lo_incierto(tmp_path, monkeypatch):
     assert cliente.subidas == 0
     assert item["instagram"]["estado"] == "incierto"
     assert item["facebook"]["estado"] == "enviado"  # no se declara publicado sin confirmación
+
+
+def test_prelocucion_apagada_o_fuera_de_horario_no_hace_nada(tmp_path):
+    config = {"prelocucion": {"habilitado": False}}
+    assert reels.prelocutar(None, AHORA, [], config, tmp_path) == "nada"
+    config = {"prelocucion": {"habilitado": True, "desde": "07:00", "hasta": "09:00"}}
+    assert reels.prelocutar(None, AHORA, [], config, tmp_path) == "nada"

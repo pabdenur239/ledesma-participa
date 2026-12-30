@@ -21,5 +21,14 @@
     "desde": "19:30",
     "hasta": "21:30",
     "maximo_noticias": 5
+  },
+  "prelocucion": {
+    "_descripcion": "Voz preparada por adelantado (30/12/2026) para los Reels candidatos (destacada y resumen del día), en los ratos libres: nice 19, ionice, de a una frase, tope de tiempo y de carga del servidor. NEXORA tiene prioridad.",
+    "habilitado": true,
+    "desde": "07:00",
+    "hasta": "21:30",
+    "limite_s": 300,
+    "carga_inicio": 0.5,
+    "carga_fin": 0.5
   }
 }

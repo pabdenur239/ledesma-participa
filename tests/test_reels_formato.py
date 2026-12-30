@@ -47,3 +47,19 @@ def test_reel_rechazado_no_deja_archivo(tmp_path):
         reels_formato.producir([{"id": 1}], "resumen", salida, "30/12/2026",
                                cfg_path=_cfg(tmp_path, tmp_path / "py"), ejecutar=ejecutar)
     assert not salida.exists()
+
+
+def test_prelocutar_corre_con_prioridad_baja_y_nunca_lanza(tmp_path):
+    vistos = {}
+
+    def ejecutar(cmd, pedido, informe):
+        vistos["cmd"] = cmd
+        vistos["pedido"] = json.loads(Path(pedido).read_text(encoding="utf-8"))
+        Path(informe).write_text(json.dumps({"aprobado": True, "generadas": 3, "faltan": 0}), encoding="utf-8")
+
+    inf = reels_formato.prelocutar([{"tipo": "resumen", "historias": [{"id": 1}]}], 300, 8.0,
+                                   cfg_path=_cfg(tmp_path, tmp_path / "py"), ejecutar=ejecutar)
+    assert inf["generadas"] == 3
+    assert vistos["cmd"][:5] == ["nice", "-n", "19", "ionice", "-c3"]
+    assert vistos["pedido"]["modo"] == "prelocutar" and vistos["pedido"]["carga_maxima"] == 8.0
+    assert reels_formato.prelocutar([], 300, 8.0, cfg_path=_cfg(tmp_path, tmp_path / "no"))["aprobado"] is False

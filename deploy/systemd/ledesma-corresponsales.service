@@ -1,0 +1,26 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=Ledesma Participa - Corresponsales por WhatsApp (API oficial, webhook en 127.0.0.1:8030)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ledesma
+Group=ledesma
+WorkingDirectory=/opt/ledesma-participa
+# Token, App Secret, número del medio y número de la dirección: SOLO acá
+# (root:root 600, fuera del repo). Sin este archivo o con
+# CORRESPONSALES_MODO=apagado el servicio no hace nada.
+EnvironmentFile=-/etc/ledesma-corresponsales.env
+ExecStart=/opt/ledesma-participa/.venv/bin/python /opt/ledesma-participa/run_corresponsales.py servir --puerto 8030
+Nice=10
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

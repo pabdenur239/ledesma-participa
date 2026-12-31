@@ -120,6 +120,7 @@ def cargar_noticia_manual(
     urgente: bool = False,
     observacion_interna: Optional[str] = None,
     localidad_respaldo: Optional[str] = None,
+    actualizar_agenda: bool = True,
 ) -> ResultadoIngresoManual:
     """Carga manual de una noticia local desde el panel (fuentes que hoy no
     se pueden automatizar: Ledesma Soy, FM Imagen, Canal 6, radios, Facebook,
@@ -128,7 +129,11 @@ def cargar_noticia_manual(
     deduplicación, clasificación territorial, elegibilidad, redacción, riesgo
     editorial — sin crear ningún camino paralelo ni publicar nada. Es una
     función de dominio pura: el panel (`panel/server.py`) es solo la interfaz
-    que la invoca; también puede llamarse directo desde un test o un CLI."""
+    que la invoca; también puede llamarse directo desde un test o un CLI.
+
+    `actualizar_agenda=False` (corresponsales por WhatsApp, 31/12/2026): no
+    regenera la agenda acá, para que quien llama pueda retener la noticia
+    hasta que la dirección la autorice antes de que una franja la tome."""
     fuente = _validar_obligatorio(fuente, "La fuente", LONGITUD_MAXIMA_FUENTE)
     texto = _validar_obligatorio(texto, "El texto original", LONGITUD_MAXIMA_TEXTO)
     titulo = _validar_opcional(titulo, "El título", LONGITUD_MAXIMA_TITULO)
@@ -185,7 +190,7 @@ def cargar_noticia_manual(
 
     agenda_actualizada: Optional[bool] = None
     agenda_mensaje_error: Optional[str] = None
-    if resultado_pipeline == "preparada":
+    if resultado_pipeline == "preparada" and actualizar_agenda:
         try:
             generar_agenda(db)
             agenda_actualizada = True

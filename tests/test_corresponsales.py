@@ -471,3 +471,52 @@ class TestPeriodoDePrueba(BaseCorresponsales):
     def test_contexto_publicacion_automatica_apagada_por_defecto(self):
         self.assertFalse(Contexto({}).publicacion_automatica)
         self.assertTrue(Contexto({"CORRESPONSALES_PUBLICACION_AUTOMATICA": "si"}).publicacion_automatica)
+
+
+class TestAvisosTopeYAudios(BaseCorresponsales):
+    def test_la_direccion_se_entera_al_recibir_una_automatica(self):
+        self.abrir_ventana_admin()
+        self.mandar(CORRESPONSAL, TEXTO_LOCAL)
+        self.cerrar()
+        self.assertIn("N1 recibida de Ana Gómez", self.ultimo_a(ADMIN))
+
+    def test_si_la_automatica_no_puede_publicarse_queda_pendiente(self):
+        with patch.object(self.c, "publicar", return_value="motivo de prueba"):
+            self.mandar(CORRESPONSAL, TEXTO_LOCAL)
+            self.cerrar()
+        self.assertEqual(self.envio()["estado"], A.PENDIENTE)
+
+    def test_tope_mensual_deja_los_avisos_en_cola(self):
+        self.c.config["max_mensajes_salientes_mes"] = 1
+        self.mandar(ADMIN, "ESTADO")
+        self.mandar(ADMIN, "AYUDA")
+        self.assertEqual(len(self.cliente.enviados_simulados), 1)
+        self.assertEqual(len(self.almacen.salida_pendiente(self.reloj())), 1)
+
+    def test_audio_transcripto_nunca_se_publica_solo(self):
+        audio = Path(self.tmp.name) / "a.ogg"
+        audio.write_bytes(b"x")
+        self.c.transcriptor = lambda archivo: TEXTO_LOCAL
+        with patch.object(self.c, "_descargar", lambda m, e: self.almacen.guardar_archivo_mensaje(m["wamid"], str(audio))):
+            self.mandar(CORRESPONSAL, tipo="audio")
+            self.cerrar()
+        self.assertEqual(self.envio()["estado"], A.PENDIENTE)
+        self.assertIn("transcripto", self.envio()["motivo"])
+        self.assertIn("veinte árboles", self.db.obtener(self.envio()["noticia_id"])["texto_original"])
+
+
+class TestConfigurar(unittest.TestCase):
+    def test_guarda_sin_mostrar_secretos_y_genera_token(self):
+        from motor_noticias.corresponsales.configurar import configurar, leer_env
+
+        with tempfile.TemporaryDirectory() as tmp:
+            ruta = Path(tmp) / "env"
+            respuestas = iter(["123", "3880000001", "apagado", "", "n"])
+            secretos = iter(["tok-secreto", "app-secreto"])
+            with patch("builtins.print") as salida:
+                configurar(ruta, pedir=lambda _: next(respuestas), pedir_secreto=lambda _: next(secretos))
+            valores = leer_env(ruta)
+            self.assertEqual(valores["CORRESPONSALES_ADMIN"], "5493880000001")
+            self.assertEqual(valores["CORRESPONSALES_PUBLICACION_AUTOMATICA"], "no")
+            self.assertTrue(valores["WHATSAPP_VERIFY_TOKEN"])
+            self.assertNotIn("secreto", str(salida.call_args_list))

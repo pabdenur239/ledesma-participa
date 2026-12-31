@@ -291,5 +291,9 @@ class Almacen:
             self._ejecutar("UPDATE salida SET intentos = intentos + 1, ultimo_error = ? WHERE id = ?",
                            ((error or "")[:300], salida_id))
 
+    def enviados_desde(self, desde: datetime) -> int:
+        fila = self._fila("SELECT COUNT(*) AS n FROM salida WHERE enviado_en >= ?", (ahora_iso(desde),))
+        return int(fila["n"]) if fila else 0
+
     def salida_enviada(self) -> List[dict]:
         return self._filas("SELECT * FROM salida WHERE enviado_en IS NOT NULL ORDER BY id")

@@ -32,10 +32,12 @@ toca el túnel: eso se hace una vez, a mano, en el VPS.
 5. Anotar: token, Phone number ID, App Secret (Configuración → Básica).
 
 ## 2. En el VPS (sesión local de Claude Code, como root)
+Credenciales (las carga el dueño en su propia terminal, nunca por chat):
 ```bash
-install -m 600 -o root -g root /dev/null /etc/ledesma-corresponsales.env
-# completar con el ejemplo deploy/corresponsales/corresponsales.env.ejemplo
-# (CORRESPONSALES_MODO=apagado al principio)
+ssh -t -i ~/.ssh/ledesma_vps root@169.58.199.220 "cd /opt/ledesma-participa && .venv/bin/python run_corresponsales.py configurar && systemctl restart ledesma-corresponsales && .venv/bin/python run_corresponsales.py comprobar"
+```
+Instalación (una vez):
+```bash
 cp deploy/systemd/ledesma-corresponsales.service /etc/systemd/system/   # desde una copia del repo
 systemctl daemon-reload && systemctl enable --now ledesma-corresponsales
 curl -s http://127.0.0.1:8030/whatsapp/salud
@@ -66,5 +68,6 @@ Comprobar: `curl -s https://medicion.ledesmaparticipa.com.ar/whatsapp/salud`.
 - Datos: `data/corresponsales.db` (registro, envíos, bitácora, cola de
   avisos) y `data/corresponsales/media/` (fotos, audios y videos recibidos;
   solo la primera foto se usa en la nota).
-- Límites conocidos: los audios no se transcriben (la noticia con audio va
-  siempre a revisión); los videos quedan como referencia interna.
+- Audios: se transcriben en el VPS (faster-whisper, sin costo) y la noticia va
+  siempre a revisión. Los videos quedan como referencia interna.
+- Tope propio de 950 mensajes salientes cada 31 días (`max_mensajes_salientes_mes`).

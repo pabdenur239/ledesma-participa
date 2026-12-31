@@ -12,6 +12,7 @@
   "max_mb_video": 32,
   "max_mensajes_por_envio": 30,
   "max_envios_por_hora_por_corresponsal": 6,
+  "max_mensajes_salientes_mes": 950,
   "responder_a_desconocidos": false,
   "etiqueta_fuente": "{nombre}, corresponsal de Ledesma Participa",
   "fuente_administrador": "Redacción Ledesma Participa",

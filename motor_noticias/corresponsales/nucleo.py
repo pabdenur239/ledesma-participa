@@ -11,7 +11,7 @@ Reglas que no se relajan:
   editorial, como el resto.
 - Solo se publica sola la de un corresponsal activo, con texto propio,
   sin riesgo editorial, sin palabras sensibles, sin posible duplicado, sin
-  audio sin transcribir y sin reenvíos. Todo lo demás espera a la dirección.
+  audios (la transcripción puede fallar) y sin reenvíos. Todo lo demás espera a la dirección.
 - Lo que manda la dirección nunca se publica sin su PUBLICAR.
 - Nunca se inventa: título y texto salen del redactor del proyecto sobre lo
   que mandó la persona, o de lo que escribe la dirección con CORREGIR."""
@@ -74,7 +74,9 @@ class Corresponsales:
                  admin_numero: Optional[str], media_dir: Path, config: Optional[dict] = None,
                  verificar_enlace: Optional[Callable[[dict], Optional[str]]] = None,
                  publicar_en_portal: bool = True, publicacion_automatica: bool = True,
-                 reloj: Optional[Callable[[], datetime]] = None):
+                 reloj: Optional[Callable[[], datetime]] = None,
+                 transcriptor: Optional[Callable[[str], Optional[str]]] = None):
+        self.transcriptor = transcriptor
         self.almacen = almacen
         self.db = db
         self.redactor = redactor
@@ -244,6 +246,7 @@ class Corresponsales:
 
     def _cerrar_envio(self, envio: dict, ahora: datetime) -> None:
         partes = self._partes(envio["id"])
+        self._transcribir(envio["id"], partes)
         if not partes["texto"]:
             espera = timedelta(hours=float(self.config.get("horas_espera_texto", 2)))
             if not envio["pedido_texto"]:
@@ -261,6 +264,20 @@ class Corresponsales:
             return
         self._crear_noticia(envio, partes)
 
+    def _transcribir(self, envio_id: int, partes: dict) -> None:
+        """Suma al texto lo que se entiende de cada audio; siempre va a revisión."""
+        dichos = []
+        for audio in partes["audios"]:
+            archivo = audio.get("archivo")
+            if self.transcriptor and archivo and Path(archivo).is_file():
+                dicho = (self.transcriptor(archivo) or "").strip()
+                if dicho:
+                    dichos.append(dicho)
+        partes["transcriptos"] = len(dichos)
+        if dichos:
+            partes["texto"] = "\n\n".join(t for t in [partes["texto"], *dichos] if t)
+            self.almacen.registrar("audio_transcripto", envio_id, f"{len(dichos)} audio(s)", self.reloj())
+
     def _crear_noticia(self, envio: dict, partes: dict, titulo: Optional[str] = None,
                        texto_admin: Optional[str] = None) -> None:
         envio_id = envio["id"]
@@ -276,8 +293,10 @@ class Corresponsales:
         if partes["fotos"]:
             notas.append(f"{len(partes['fotos'])} foto(s) recibida(s).")
         if partes["audios"]:
-            notas.append(f"{len(partes['audios'])} audio(s) sin transcribir.")
-            motivos.append("trae audio sin transcribir")
+            transcriptos = partes.get("transcriptos", 0)
+            notas.append(f"{len(partes['audios'])} audio(s), {transcriptos} transcripto(s) automáticamente.")
+            motivos.append("texto transcripto de un audio: revisalo" if transcriptos == len(partes["audios"])
+                           else "trae audio sin transcribir")
         if partes["videos"]:
             notas.append(f"{len(partes['videos'])} video(s) guardado(s) como referencia interna.")
         if partes["reenviado"]:
@@ -322,7 +341,15 @@ class Corresponsales:
             self._pasar_a_pendiente(envio, noticia, "; ".join(motivos))
             self._avisar(envio["numero"], f"Tu información ({_ref(envio_id)}) quedó en revisión de la dirección.")
             return
-        self.publicar(envio, automatica=True)
+        titulo_nota = noticia.get("titulo_preparado") or noticia.get("titulo_original") or ""
+        motivo = self.publicar(envio, automatica=True)
+        if motivo:
+            self._pasar_a_pendiente(envio, noticia, motivo)
+            self._avisar(envio["numero"], f"Tu información ({_ref(envio_id)}) quedó en revisión de la dirección.")
+            return
+        self._avisar_admin(f"{_ref(envio_id)} recibida de {envio['nombre']}: «{titulo_nota[:120]}». "
+                           "Cumple los criterios y se publica sola; te mando el enlace cuando esté en la web. "
+                           f"Para frenarla: CANCELAR {envio_id}")
 
     def _motivos_de_revision(self, noticia: dict, texto: str) -> List[str]:
         motivos = []
@@ -370,7 +397,7 @@ class Corresponsales:
         else:
             titulo, texto, fuente = "(sin título todavía)", partes["texto"] or "(sin texto)", envio["nombre"] or ""
         extras = []
-        for etiqueta, clave in (("fotos", "fotos"), ("audios sin transcribir", "audios"), ("videos", "videos")):
+        for etiqueta, clave in (("fotos", "fotos"), ("audios", "audios"), ("videos", "videos")):
             if partes[clave]:
                 extras.append(f"{len(partes[clave])} {etiqueta}")
         lineas = [f"VISTA PREVIA {_ref(n)} — de {envio['nombre']}"]
@@ -615,7 +642,14 @@ class Corresponsales:
         return self.reloj() - desde_iso(contacto["ultimo_entrante"]) < timedelta(hours=horas)
 
     def _enviar_cola(self) -> None:
+        # Segunda barrera de costo cero: nunca pasar el tramo gratis de Meta
+        # (se cuentan 31 días corridos, más estricto que el mes calendario).
+        tope = int(self.config.get("max_mensajes_salientes_mes", 950))
+        enviados = self.almacen.enviados_desde(self.reloj() - timedelta(days=31))
         for aviso in self.almacen.salida_pendiente(self.reloj()):
+            if enviados >= tope:
+                logger.warning("Tope mensual de mensajes alcanzado (%d): los avisos quedan en cola", tope)
+                return
             if aviso["intentos"] >= MAX_INTENTOS_AVISO or not self.ventana_abierta(aviso["numero"]):
                 continue
             contacto = self.almacen.contacto(aviso["numero"])
@@ -629,6 +663,7 @@ class Corresponsales:
                     return
                 continue
             self.almacen.marcar_salida(aviso["id"], enviado=True, ahora=self.reloj())
+            enviados += 1
 
 
 def _verificar_enlace_publico(noticia: dict) -> Optional[str]:

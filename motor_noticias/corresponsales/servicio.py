@@ -29,6 +29,7 @@ from typing import Optional
 from ..db import Database
 from .almacen import Almacen
 from .nucleo import Corresponsales, cargar_config
+from .transcripcion import crear_transcriptor
 from .whatsapp import ClienteWhatsApp, firma_valida
 
 logger = logging.getLogger("motor_noticias.corresponsales.servicio")
@@ -77,6 +78,7 @@ def construir(contexto: Contexto, redactor=None) -> Corresponsales:
         almacen=almacen, db=db, redactor=redactor or crear_redactor(), cliente=cliente,
         admin_numero=contexto.admin, media_dir=DATA / "corresponsales" / "media",
         config=contexto.config, publicar_en_portal=real, publicacion_automatica=contexto.publicacion_automatica,
+        transcriptor=crear_transcriptor() if real else None,
     )
 
 
@@ -183,10 +185,20 @@ def main(argv=None) -> None:
     p_servir = sub.add_parser("servir")
     p_servir.add_argument("--puerto", type=int, default=8030)
     sub.add_parser("estado", help="resumen sin datos privados")
+    sub.add_parser("configurar", help="cargar credenciales (en tu terminal, como root)")
+    sub.add_parser("comprobar", help="consultar en Meta el número configurado")
     args = parser.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     if args.accion == "servir":
         servir(args.puerto)
+        return
+    if args.accion in ("configurar", "comprobar"):
+        from .configurar import comprobar, configurar
+
+        if args.accion == "configurar":
+            configurar()
+        elif not comprobar():
+            raise SystemExit(1)
         return
     contexto = Contexto()
     print(f"Modo: {contexto.modo} | publicación automática: {'sí' if contexto.publicacion_automatica else 'no'}")

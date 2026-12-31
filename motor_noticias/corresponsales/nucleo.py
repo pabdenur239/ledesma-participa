@@ -44,7 +44,7 @@ ROL_CORRESPONSAL = "corresponsal"
 EXTENSIONES = {
     "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp",
     "audio/ogg": ".ogg", "audio/mpeg": ".mp3", "audio/mp4": ".m4a", "audio/aac": ".aac", "audio/amr": ".amr",
-    "video/mp4": ".mp4", "video/3gpp": ".3gp",
+    "video/mp4": ".mp4", "video/3gpp": ".3gp", "video/quicktime": ".mov", "audio/x-m4a": ".m4a",
 }
 TERRITORIOS_AUTOMATICOS = ("local", "departamental", "provincial")
 MAX_INTENTOS_AVISO = 5
@@ -77,6 +77,11 @@ class Corresponsales:
                  reloj: Optional[Callable[[], datetime]] = None,
                  transcriptor: Optional[Callable[[str], Optional[str]]] = None):
         self.transcriptor = transcriptor
+        # Lo que cambia según el canal (WhatsApp por defecto; Telegram los reemplaza).
+        self.canal = "WhatsApp"
+        self.invitar: Optional[Callable[[str, str], str]] = None
+        self.desvincular: Optional[Callable[[str], None]] = None
+        self.mostrar_adjuntos: Optional[Callable[[dict, list], None]] = None
         self.almacen = almacen
         self.db = db
         self.redactor = redactor
@@ -109,28 +114,31 @@ class Corresponsales:
             numero = canonico(m.wa_id)
             if not numero:
                 continue
+            guardados += self.recibir_mensaje(numero, m.wa_id, m)
+        return guardados
+
+    def recibir_mensaje(self, numero: str, contacto_id: str, m) -> int:
+            """Guarda un mensaje de una persona ya identificada por su número."""
             rol = self.rol_de(numero)
             if rol is None:
                 # Privacidad: de un número ajeno no se guarda nada del contenido.
                 self.almacen.contar_desconocido(m.momento.astimezone(ZONA_JUJUY).date().isoformat())
                 if self.config.get("responder_a_desconocidos"):
-                    self.almacen.registrar_entrante(numero, m.wa_id, m.momento)
+                    self.almacen.registrar_entrante(numero, contacto_id, m.momento)
                     if self.almacen.salida_pendiente_de(numero, self.reloj()) == 0:
                         self.almacen.encolar(numero, "Este WhatsApp recibe información de corresponsales registrados "
                                              "de Ledesma Participa.", self.reloj(), 1)
-                continue
-            self.almacen.registrar_entrante(numero, m.wa_id, m.momento)
+                return 0
+            self.almacen.registrar_entrante(numero, contacto_id, m.momento)
             if rol == "suspendido":
                 if self.almacen.salida_pendiente_de(numero, self.reloj()) == 0:
                     self.almacen.encolar(numero, "Tu alta como corresponsal de Ledesma Participa está suspendida. "
                                          "Por ahora no podemos recibir tu información.", self.reloj(), 1)
-                continue
-            if self.almacen.guardar_mensaje(
+                return 0
+            return int(self.almacen.guardar_mensaje(
                 wamid=m.wamid, numero=numero, rol=rol, tipo=m.tipo, texto=m.texto, media_id=m.media_id,
                 mime=m.mime, reenviado=m.reenviado, recibido_en=m.momento,
-            ):
-                guardados += 1
-        return guardados
+            ))
 
     # ------------------------------------------------------------------
     # Ciclo (hilo de trabajo): todo lo demás.
@@ -202,6 +210,8 @@ class Corresponsales:
             contenido, mime = self.cliente.descargar_media(mensaje["media_id"], int(self.config.get(limite_mb, 8)) * 1_000_000)
         except ErrorWhatsApp as error:
             self.almacen.registrar("media_no_descargada", envio_id, f"{tipo}: {error}", self.reloj())
+            self._avisar(mensaje["numero"], f"No pude descargar un archivo de {_ref(envio_id)} ({error}). "
+                         "Probá mandarlo más liviano.")
             return
         extension = EXTENSIONES.get((mime or mensaje.get("mime") or "").split(";")[0].strip())
         if extension is None:
@@ -289,7 +299,7 @@ class Corresponsales:
         mismo = buscar_mismo_hecho(self.db, _titulo_o_recorte_literal(titulo, texto))
         if mismo:
             motivos.append(f"posible duplicado de «{(mismo.get('titulo') or '')[:80]}»")
-        notas = [f"Corresponsales WhatsApp {_ref(envio_id)} ({'dirección' if es_admin else 'corresponsal: ' + (envio['nombre'] or '')})."]
+        notas = [f"Corresponsales {self.canal} {_ref(envio_id)} ({'dirección' if es_admin else 'corresponsal: ' + (envio['nombre'] or '')})."]
         if partes["fotos"]:
             notas.append(f"{len(partes['fotos'])} foto(s) recibida(s).")
         if partes["audios"]:
@@ -385,6 +395,8 @@ class Corresponsales:
     def _pasar_a_pendiente(self, envio: dict, noticia: Optional[dict], motivo: str) -> None:
         self.almacen.actualizar_envio(envio["id"], estado=A.PENDIENTE, motivo=motivo[:300])
         self.almacen.registrar("pendiente", envio["id"], motivo[:300], self.reloj())
+        if self.mostrar_adjuntos:
+            self.mostrar_adjuntos(envio, self.almacen.mensajes_de_envio(envio["id"]))
         self._avisar_admin(self._vista_previa(self.almacen.envio(envio["id"]), noticia, motivo))
 
     def _vista_previa(self, envio: dict, noticia: Optional[dict], motivo: Optional[str]) -> str:
@@ -509,7 +521,24 @@ class Corresponsales:
     def _ejecutar_orden(self, orden: Orden) -> None:
         nombre = orden.nombre
         if nombre == "AYUDA":
-            self._avisar_admin(AYUDA)
+            ayuda = AYUDA.replace("WhatsApp", self.canal)
+            if self.invitar:
+                ayuda += ("\n• INVITAR 3886123456 — enlace nuevo para un corresponsal ya registrado"
+                          "\n• AUTOMATICA SI / AUTOMATICA NO — publicación automática")
+            self._avisar_admin(ayuda)
+        elif nombre == "AUTOMATICA":
+            self.publicacion_automatica = orden.texto == "SI"
+            self.almacen.guardar_ajuste("publicacion_automatica", "si" if self.publicacion_automatica else "no")
+            self.almacen.registrar("publicacion_automatica", None, orden.texto, self.reloj())
+            self._avisar_admin("Publicación automática activada." if self.publicacion_automatica else
+                               "Publicación automática desactivada: todo espera tu PUBLICAR.")
+        elif nombre == "INVITAR":
+            numero = canonico(orden.numero)
+            fila = self.almacen.corresponsal(numero) if numero else None
+            if not self.invitar or not fila or fila["estado"] != "activo":
+                self._avisar_admin("No hay un corresponsal activo con ese número. Primero: ALTA 3886123456 Nombre Apellido")
+                return
+            self._enviar_invitacion(numero, fila["nombre"])
         elif nombre == "PENDIENTES":
             self._avisar_admin(self._texto_pendientes())
         elif nombre == "ESTADO":
@@ -529,7 +558,9 @@ class Corresponsales:
             self.almacen.guardar_corresponsal(numero, orden.nombre_persona.strip()[:80], "activo", self.reloj())
             self.almacen.registrar("corresponsal_alta", None, enmascarado(numero), self.reloj())
             self._avisar_admin(f"Listo: {orden.nombre_persona} ({enmascarado(numero)}) quedó como corresponsal activo. "
-                               "Ya puede mandar noticias a este número.")
+                               + ("" if self.invitar else "Ya puede mandar noticias a este número."))
+            if self.invitar:
+                self._enviar_invitacion(numero, orden.nombre_persona.strip()[:80])
         elif nombre in ("BAJA", "SUSPENDER", "REACTIVAR"):
             numero = canonico(orden.numero)
             estado = {"BAJA": "eliminado", "SUSPENDER": "suspendido", "REACTIVAR": "activo"}[nombre]
@@ -537,6 +568,8 @@ class Corresponsales:
                 self._avisar_admin(f"No encuentro un corresponsal con el número {enmascarado(numero)}.")
                 return
             self.almacen.registrar(f"corresponsal_{estado}", None, enmascarado(numero), self.reloj())
+            if estado == "eliminado" and self.desvincular:
+                self.desvincular(numero)
             self._avisar_admin(f"Listo: {self._nombre(numero)} ({enmascarado(numero)}) quedó {estado}.")
         elif nombre == "PUBLICAR":
             envio, error = self._elegir(orden.envio_id, (A.PENDIENTE,))
@@ -573,6 +606,13 @@ class Corresponsales:
                 return
             self._avisar_admin(self.cancelar(envio))
 
+    def _enviar_invitacion(self, numero: str, nombre: str) -> None:
+        enlace = self.invitar(numero, "corresponsal")
+        self._avisar_admin(f"Reenviale este mensaje a {nombre}. El enlace sirve una sola vez y vence en 48 h. "
+                           "No lo abras vos.")
+        self._avisar_admin(f"Hola {nombre}: para mandar noticias a Ledesma Participa abrí este enlace y tocá "
+                           f"INICIAR: {enlace}")
+
     def _texto_pendientes(self) -> str:
         pendientes = self.almacen.envios_en_estado(A.PENDIENTE)
         if not pendientes:
@@ -590,7 +630,7 @@ class Corresponsales:
         hoy = self.reloj().astimezone(ZONA_JUJUY).date().isoformat()
         partes = [f"{k}: {v}" for k, v in sorted(resumen.items())] or ["sin envíos todavía"]
         activos = len([c for c in self.almacen.listar_corresponsales() if c["estado"] == "activo"])
-        return ("Estado corresponsales WhatsApp\n"
+        return (f"Estado corresponsales {self.canal}\n"
                 f"Envíos — {', '.join(partes)}\n"
                 f"Corresponsales activos: {activos}\n"
                 f"Mensajes de números no registrados hoy (no se leen): {self.almacen.desconocidos(hoy)}\n"

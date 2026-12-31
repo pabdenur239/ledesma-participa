@@ -25,8 +25,8 @@ def leer_env(ruta: Path) -> dict:
     return valores
 
 
-def escribir_env(ruta: Path, valores: dict) -> None:
-    texto = "".join(f"{c}={valores.get(c, '')}\n" for c in CLAVES)
+def escribir_env(ruta: Path, valores: dict, claves: tuple = CLAVES) -> None:
+    texto = "".join(f"{c}={valores.get(c, '')}\n" for c in claves)
     descriptor = os.open(str(ruta), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8") as archivo:
         archivo.write(texto)

@@ -25,12 +25,13 @@ def _plano(texto: str) -> str:
 
 
 _ID = r"(?:N|#)?\s*(\d{1,7})"
+_RE_AUTOMATICA = re.compile(r"^\s*AUTOMATICA\s+(SI|NO)\s*[.!]?\s*$")
 _RE_SIMPLE = re.compile(r"^\s*(AYUDA|MENU|PENDIENTES|ESTADO|CORRESPONSALES)\s*[.!]?\s*$")
 _RE_CON_ID = re.compile(rf"^\s*(PUBLICAR|CANCELAR)(?:\s+{_ID})?\s*[.!]?\s*$")
 _RE_CORREGIR_ORIGINAL = re.compile(r"^\s*corregir(?:\s+(?:n|#)?\s*(\d{1,7})(?=\s|$|:))?\s*[:\-]?\s*(.*)$",
                                    re.DOTALL | re.IGNORECASE)
 _RE_ALTA = re.compile(r"^\s*ALTA\s+(\+?\d[\d\s\-()]{6,22}\d)\s+([^\d\s+].{1,80})$", re.IGNORECASE)
-_RE_NUMERO = re.compile(r"^\s*(BAJA|ELIMINAR|SUSPENDER|REACTIVAR)\s+(\+?[\d\s\-()]{8,22})\s*$")
+_RE_NUMERO = re.compile(r"^\s*(BAJA|ELIMINAR|SUSPENDER|REACTIVAR|INVITAR)\s+(\+?[\d\s\-()]{8,22})\s*$")
 _RE_CAMPO_TITULO = re.compile(r"(?im)^\s*T[IÍ]TULO\s*:\s*(.+?)\s*$")
 
 
@@ -66,6 +67,9 @@ def interpretar(mensaje: Optional[str]) -> Optional[Orden]:
     if m:
         nombre = "AYUDA" if m.group(1) == "MENU" else m.group(1)
         return Orden(nombre)
+    m = _RE_AUTOMATICA.match(plano)
+    if m:
+        return Orden("AUTOMATICA", texto=m.group(1))
     m = _RE_CON_ID.match(plano)
     if m:
         return Orden(m.group(1), envio_id=int(m.group(2)) if m.group(2) else None)

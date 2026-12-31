@@ -85,6 +85,23 @@ CREATE TABLE IF NOT EXISTS bitacora (
     evento TEXT NOT NULL,
     detalle TEXT
 );
+CREATE TABLE IF NOT EXISTS ajustes (
+    clave TEXT PRIMARY KEY,
+    valor TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS invitaciones (
+    huella TEXT PRIMARY KEY,
+    numero TEXT NOT NULL,
+    rol TEXT NOT NULL,
+    creada_en TEXT NOT NULL,
+    expira_en TEXT NOT NULL,
+    usada_en TEXT
+);
+CREATE TABLE IF NOT EXISTS vinculos (
+    usuario_id TEXT PRIMARY KEY,
+    numero TEXT NOT NULL UNIQUE,
+    vinculado_en TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS desconocidos (
     fecha TEXT PRIMARY KEY,
     cantidad INTEGER NOT NULL
@@ -294,6 +311,44 @@ class Almacen:
     def enviados_desde(self, desde: datetime) -> int:
         fila = self._fila("SELECT COUNT(*) AS n FROM salida WHERE enviado_en >= ?", (ahora_iso(desde),))
         return int(fila["n"]) if fila else 0
+
+    # --- ajustes ------------------------------------------------------------
+    def ajuste(self, clave: str) -> Optional[str]:
+        fila = self._fila("SELECT valor FROM ajustes WHERE clave = ?", (clave,))
+        return fila["valor"] if fila else None
+
+    def guardar_ajuste(self, clave: str, valor: str) -> None:
+        self._ejecutar("INSERT INTO ajustes (clave, valor) VALUES (?, ?) "
+                       "ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor", (clave, valor))
+
+    # --- invitaciones y vínculos (Telegram) ----------------------------------
+    def crear_invitacion(self, huella: str, numero: str, rol: str, ahora: datetime, expira: datetime) -> None:
+        with self._lock:
+            # Una invitación nueva anula las anteriores de esa persona.
+            self.conn.execute("DELETE FROM invitaciones WHERE numero = ? AND usada_en IS NULL", (numero,))
+            self.conn.execute("INSERT INTO invitaciones (huella, numero, rol, creada_en, expira_en) VALUES (?, ?, ?, ?, ?)",
+                              (huella, numero, rol, ahora_iso(ahora), ahora_iso(expira)))
+            self.conn.commit()
+
+    def invitacion_vigente(self, huella: str, ahora: datetime) -> Optional[dict]:
+        return self._fila("SELECT * FROM invitaciones WHERE huella = ? AND usada_en IS NULL AND expira_en > ?",
+                          (huella, ahora_iso(ahora)))
+
+    def vincular(self, huella: str, usuario_id: str, numero: str, ahora: datetime) -> None:
+        with self._lock:
+            self.conn.execute("UPDATE invitaciones SET usada_en = ? WHERE huella = ?", (ahora_iso(ahora), huella))
+            self.conn.execute("DELETE FROM vinculos WHERE numero = ? OR usuario_id = ?", (numero, usuario_id))
+            self.conn.execute("INSERT INTO vinculos (usuario_id, numero, vinculado_en) VALUES (?, ?, ?)",
+                              (usuario_id, numero, ahora_iso(ahora)))
+            self.conn.commit()
+
+    def numero_vinculado(self, usuario_id: str) -> Optional[str]:
+        fila = self._fila("SELECT numero FROM vinculos WHERE usuario_id = ?", (usuario_id,))
+        return fila["numero"] if fila else None
+
+    def desvincular(self, numero: str) -> None:
+        self._ejecutar("DELETE FROM vinculos WHERE numero = ?", (numero,))
+        self._ejecutar("DELETE FROM invitaciones WHERE numero = ? AND usada_en IS NULL", (numero,))
 
     def salida_enviada(self) -> List[dict]:
         return self._filas("SELECT * FROM salida WHERE enviado_en IS NOT NULL ORDER BY id")

@@ -1,0 +1,23 @@
+[Unit]
+StartLimitIntervalSec=0
+Description=Ledesma Participa - Corresponsales por Telegram (bot, solo conexiones salientes)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ledesma
+Group=ledesma
+WorkingDirectory=/opt/ledesma-participa
+EnvironmentFile=-/etc/ledesma-telegram.env
+ExecStart=/opt/ledesma-participa/.venv/bin/python /opt/ledesma-participa/run_telegram.py servir
+Nice=10
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,30 @@
+{
+  "_comentario": "Corresponsales por WhatsApp (31/12/2026). Sin datos privados: números, token y claves van en /etc/ledesma-corresponsales.env (600), nunca en el repositorio.",
+  "graph_version": "v23.0",
+  "segundos_agrupacion": 120,
+  "horas_espera_texto": 2,
+  "horas_aviso_demora_enlace": 3,
+  "horas_ventana_servicio": 23.5,
+  "dias_vencimiento_avisos": 7,
+  "longitud_minima_texto": 60,
+  "max_mb_imagen": 8,
+  "max_mb_audio": 16,
+  "max_mb_video": 32,
+  "max_mensajes_por_envio": 30,
+  "max_envios_por_hora_por_corresponsal": 6,
+  "responder_a_desconocidos": false,
+  "etiqueta_fuente": "{nombre}, corresponsal de Ledesma Participa",
+  "fuente_administrador": "Redacción Ledesma Participa",
+  "palabras_revision_obligatoria": [
+    "denuncia", "denuncio", "denunciaron", "acusa", "acuso", "acusacion", "acusado", "acusada",
+    "presunto", "presunta", "supuesto", "supuesta", "supuestamente", "habria", "habrian",
+    "estafa", "estafador", "abuso", "violacion", "violencia", "golpe", "golpeo",
+    "muerte", "murio", "fallecio", "fallecido", "fallecida", "cadaver", "suicidio",
+    "detenido", "detenida", "detuvieron", "imputado", "imputada", "fiscal", "fiscalia", "juez", "jueza",
+    "causa penal", "allanamiento", "droga", "drogas", "narco", "narcomenudeo",
+    "robo", "robaron", "asalto", "asaltaron", "arma", "disparo", "baleado", "apunalado",
+    "menor", "menores", "nene", "nena", "adolescente", "chico de", "chica de",
+    "rumor", "se dice", "dicen que", "sin confirmar", "no confirmado", "trascendio", "corre el rumor",
+    "corrupcion", "coima", "negociado", "ladron", "ladrones", "chorro", "chorros"
+  ]
+}

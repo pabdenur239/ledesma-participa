@@ -5,6 +5,10 @@ ingress:
   - hostname: medicion.ledesmaparticipa.com.ar
     path: ^/(e|salud)$
     service: http://127.0.0.1:8010
+  # Webhook de WhatsApp (corresponsales, 31/12/2026): solo esa ruta y su salud.
+  - hostname: medicion.ledesmaparticipa.com.ar
+    path: ^/whatsapp/(webhook|salud)$
+    service: http://127.0.0.1:8030
   # Panel remoto LIMITADO (login + TOTP propio); nunca el panel principal :8000.
   - hostname: panel.ledesmaparticipa.com.ar
     path: ^/(login|logout|cargar-noticia-local|noticia)$

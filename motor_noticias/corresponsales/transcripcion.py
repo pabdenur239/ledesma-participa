@@ -35,11 +35,21 @@ def crear_transcriptor(python: Optional[Path] = None) -> Optional[Callable[[str]
     return transcribir
 
 
+def _cargar_audio(archivo: str):
+    """Decodifica con ffmpeg a 16 kHz mono: el lector propio de faster-whisper
+    no es compatible con la versión de `av` instalada en el servidor."""
+    import numpy as np
+
+    pcm = subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-i", archivo, "-f", "f32le", "-ac", "1",
+                          "-ar", "16000", "-"], capture_output=True, check=True, timeout=120).stdout
+    return np.frombuffer(pcm, dtype=np.float32)
+
+
 def main() -> None:
     from faster_whisper import WhisperModel
 
     modelo = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=2)
-    segmentos, _ = modelo.transcribe(sys.argv[1], language="es", beam_size=5, vad_filter=True)
+    segmentos, _ = modelo.transcribe(_cargar_audio(sys.argv[1]), language="es", beam_size=5, vad_filter=True)
     sys.stdout.write(" ".join(s.text.strip() for s in segmentos).strip())
 
 
